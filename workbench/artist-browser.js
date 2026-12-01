@@ -5,7 +5,8 @@
   const roles = ['演唱', '作词', '作曲', '编曲', '制作', '演奏'];
   let active = null;
   const html = value => esc(String(value ?? ''));
-  const sourceName = source => source === 'qq' ? 'QQ音乐' : source === 'kugou' ? '酷狗音乐' : '网易云音乐';
+  const sourceName = source => ({all:'五平台聚合',qq:'QQ音乐',kugou:'酷狗音乐',migu:'咪咕音乐',kuwo:'酷我音乐','163':'网易云音乐'}[source] || '网易云音乐');
+  const sourceModes = [['auto', '智能默认'], ['all', '五平台聚合'], ['qq', 'QQ音乐'], ['163', '网易云'], ['migu', '咪咕'], ['kugou', '酷狗'], ['kuwo', '酷我']];
   const dateKey = value => String(value || '').split(/\D/).map((n, i) => i ? n.padStart(2, '0') : n).join('');
   const albumsOf = state => (state.base.albumList || []).slice().sort((a, b) => dateKey(b.date).localeCompare(dateKey(a.date)));
   const visible = state => active === state && !!document.querySelector('#albStage:not([hidden]) > .catalog-shell');
@@ -93,6 +94,21 @@
     return `<section class="catalog-bio"><div class="catalog-section-title"><h3>歌手简介</h3><span>网易云音乐资料</span></div>${text ? `<p class="${expanded ? 'is-expanded' : ''}">${html(text)}</p>${text.length > 120 ? `<button type="button" class="catalog-link" data-bio-toggle>${expanded ? '收起简介' : '展开全部'}</button>` : ''}` : `<p>${state.profileError ? '歌手资料暂未加载，歌曲与专辑仍可浏览。' : state.profilePending ? '正在加载歌手资料…' : '暂无歌手简介'}</p>${state.profileError ? '<button class="catalog-link" type="button" data-profile-retry>重试资料</button>' : ''}`}</section>`;
   }
 
+  function loadSourceSongs(state, mode) {
+    if (mode === 'auto') return;
+    if (state.srcCache.has(mode) || state.srcPending.has(mode)) return;
+    state.srcPending.add(mode);
+    state.srcErrors.delete(mode);
+    const params = new URLSearchParams({name: state.name, source: mode});
+    jget('/api/artist?' + params, 22000)
+      .then(data => { state.srcCache.set(mode, data); })
+      .catch(error => { state.srcErrors.set(mode, error.message || '该数据源暂不可用'); })
+      .finally(() => {
+        state.srcPending.delete(mode);
+        if (visible(state) && state.tab === 'songs' && state.srcMode === mode) render(state);
+      });
+  }
+
   function render(state) {
     active = state;
     const box = document.querySelector('#albStage');
@@ -100,18 +116,23 @@
     let legacy = null;
     const page = state.pages.get(pageKey(state));
     const usePopular = state.role === 1 && !state.all;
-    const songs = usePopular ? state.base.songs || [] : page?.songs || [];
+    const srcMode = state.srcMode || 'auto';
+    const srcData = srcMode === 'auto' ? state.base : (state.srcCache.get(srcMode) || null);
+    const srcLoading = srcMode !== 'auto' && state.srcPending.has(srcMode);
+    const srcErr = srcMode !== 'auto' ? state.srcErrors.get(srcMode) : '';
+    const songs = usePopular ? (srcData?.songs || []) : (page?.songs || []);
+    const activeSource = usePopular ? (srcData?.source || (srcMode === 'auto' ? state.base.source : srcMode)) : '163';
     if (state.tab === 'songs') {
-      const data = {...snapshot(state), songs, source: usePopular ? state.base.source : '163', _noCap: true};
+      const data = {...snapshot(state), songs, source: activeSource, _noCap: true};
       legacyRender(data);
       legacy = box.querySelector('.music-page');
       legacy?.querySelector('.artist-info')?.remove();
       legacy?.querySelector('.artist-summary')?.remove();
       legacy?.querySelector('#artistSongMode')?.remove();
       const heading = legacy?.querySelector('.track-head h3');
-      if (heading) heading.textContent = usePopular ? '热门歌曲' : `全部${roles[state.role - 1]}作品`;
+      if (heading) heading.textContent = usePopular ? (srcMode === 'all' ? '全网聚合热门歌曲' : '热门歌曲') : `全部${roles[state.role - 1]}作品`;
       const count = legacy?.querySelector('.track-head > span');
-      if (count) count.textContent = usePopular ? `${songs.length} 首 · ${sourceName(state.base.source)}` : `第 ${Math.floor(state.offset / 50) + 1} 页 · 共 ${page?.total ?? '—'} 首 · 网易云音乐`;
+      if (count) count.textContent = usePopular ? `${songs.length} 首 · ${sourceName(activeSource)}` : `第 ${Math.floor(state.offset / 50) + 1} 页 · 共 ${page?.total ?? '—'} 首 · 网易云音乐`;
       legacy?.querySelectorAll('.artist-track .no').forEach((el, index) => { el.textContent = state.offset + index + 1; });
     } else {
       LAST_ARTIST_DATA = snapshot(state);
@@ -129,7 +150,15 @@
     if (state.tab === 'bio') content = biography(state, true);
     if (state.tab === 'albums') content = `<div class="catalog-section-title"><h3>全部专辑</h3><span>按发行时间排序 · ${albums.length} 张</span></div>${albums.length ? `<div class="catalog-album-toolbar"><span data-album-count aria-live="polite"></span><button type="button" data-pick-all>全选</button><button type="button" data-pick-none>清空</button><button type="button" data-design-selected disabled>批量制作</button></div><div class="catalog-albums">${albumCards(selectedAlbums, state.albumSelection)}</div>` : '<p class="catalog-empty">暂未取到专辑列表</p>'}`;
     if (state.tab === 'songs') {
-      content = `<div class="catalog-rolebar" role="group" aria-label="作品分类">${roles.map((role, index) => `<button type="button" data-role="${index + 1}" aria-pressed="${state.role === index + 1}">${role}</button>`).join('')}</div><div class="catalog-song-status">${usePopular ? `<span>热门推荐 · 保留多来源补全</span><button class="catalog-link" type="button" data-all-works>查看全部演唱作品 →</button>` : `<span>网易云音乐 · ${html(roles[state.role - 1])}分类 · 按热度排序</span>${state.role === 1 ? '<button class="catalog-link" type="button" data-popular>返回热门推荐</button>' : ''}`}</div><div class="catalog-track-mount"></div>`;
+      const srcBar = usePopular
+        ? `<div class="catalog-sourcebar" role="group" aria-label="歌曲数据源"><span>数据源：</span>${sourceModes.map(([k, label]) => `<button type="button" data-src-mode="${k}" aria-pressed="${srcMode === k}">${label}</button>`).join('')}</div>`
+        : '';
+      const srcNote = (usePopular && Array.isArray(srcData?.notes) && srcData.notes.length) ? ` · ${html(srcData.notes[0])}` : '';
+      content = `<div class="catalog-rolebar" role="group" aria-label="作品分类">${roles.map((role, index) => `<button type="button" data-role="${index + 1}" aria-pressed="${state.role === index + 1}">${role}</button>`).join('')}</div>${srcBar}<div class="catalog-song-status">${usePopular ? `<span>${html(sourceName(activeSource))}${srcNote}</span><button class="catalog-link" type="button" data-all-works>查看全部演唱作品 →</button>` : `<span>网易云音乐 · ${html(roles[state.role - 1])}分类 · 按热度排序</span>${state.role === 1 ? '<button class="catalog-link" type="button" data-popular>返回热门推荐</button>' : ''}`}</div><div class="catalog-track-mount"></div>`;
+      if (usePopular && srcMode !== 'auto') {
+        if (srcErr) content += `<div class="catalog-empty">数据源加载失败：${html(srcErr)} <button type="button" data-src-retry>重试</button></div>`;
+        else if (srcLoading || !srcData) content += '<p class="catalog-empty" role="status">正在从选定数据源加载歌曲…</p>';
+      }
       if (!usePopular) {
         if (!state.profile) content += `<div class="catalog-empty">${state.profileError ? '歌手资料加载失败，请重试后浏览分类。<button type="button" data-profile-retry>重试资料</button>' : '正在匹配歌手资料…'}</div>`;
         else if (error) content += `<div class="catalog-empty">作品加载失败：${html(error)} <button type="button" data-works-retry>重试</button></div>`;
@@ -158,6 +187,19 @@
     box.querySelector('[data-bio-toggle]')?.addEventListener('click', () => { state.expanded = !state.expanded; render(state); });
     box.querySelectorAll('[data-catalog-album]').forEach(button => { button.onclick = () => openAlbumDetail(selectedAlbums[Number(button.dataset.catalogAlbum)]); });
     box.querySelectorAll('[data-role]').forEach(button => { button.onclick = () => navigate(state, {role: Number(button.dataset.role), offset: 0, all: Number(button.dataset.role) !== 1}); });
+    box.querySelectorAll('[data-src-mode]').forEach(button => {
+      button.onclick = () => {
+        const nextMode = button.dataset.srcMode;
+        state.srcMode = nextMode;
+        if (nextMode !== 'auto') loadSourceSongs(state, nextMode);
+        render(state);
+      };
+    });
+    box.querySelector('[data-src-retry]')?.addEventListener('click', () => {
+      state.srcErrors.delete(state.srcMode);
+      loadSourceSongs(state, state.srcMode);
+      render(state);
+    });
     box.querySelector('[data-all-works]')?.addEventListener('click', () => navigate(state, {all: true, offset: 0}));
     box.querySelector('[data-popular]')?.addEventListener('click', () => navigate(state, {all: false, offset: 0}));
     box.querySelector('[data-page-prev]')?.addEventListener('click', () => navigate(state, {offset: Math.max(0, state.offset - 50)}));
@@ -165,6 +207,7 @@
     box.querySelectorAll('[data-profile-retry]').forEach(button => { button.onclick = () => { loadProfile(state); render(state); }; });
     box.querySelector('[data-works-retry]')?.addEventListener('click', () => { state.errors.delete(pageKey(state)); loadWorks(state); render(state); });
     if (!state.profile && !state.profileError) loadProfile(state);
+    if (state.tab === 'songs' && usePopular && srcMode !== 'auto' && !srcData && !srcErr) loadSourceSongs(state, srcMode);
     if (state.tab === 'songs' && !usePopular && !page && !error) loadWorks(state);
   }
 
@@ -179,6 +222,7 @@
     let state = states.get(name);
     if (!state || (!data._catalog && state.base !== data)) {
       state = {name, base: data, tab: 'home', role: 1, offset: 0, all: false, expanded: false,
+        srcMode: 'auto', srcCache: new Map(), srcPending: new Set(), srcErrors: new Map(),
         profile: null, profilePending: false, profileError: '', pages: new Map(), errors: new Map(), pending: new Set(), albumSelection: new Set()};
       if (states.size >= 20) states.delete(states.keys().next().value);
       states.set(name, state);

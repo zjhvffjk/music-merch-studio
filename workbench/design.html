@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>折音 · 迷你CD 设计工作台</title><style>
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>折音 · 迷你CD 设计工作台</title><script src="/theme-sync.js"></script><style>
 :root{--bg:#f4f2ec;--card:#fffefa;--ink:#202924;--muted:#68736c;--line:#d7ddd5;
   --brand:#1f5a43;--brand2:#2c7a5b;--warn:#a3542c;--soft:#eef2ec;
   --g-bleed:#ff00ff;--g-cut:#111111;--g-fold:#006ee6;--g-safe:#00965a}
@@ -332,7 +332,7 @@ body.embed .proj .t small{display:none}   /* 外层已有专辑名，这里不�
 body.batch-design .studio,body.embed.batch-design .studio{display:block;max-width:none}body.batch-design .studio>.insp{display:none}body.batch-design #mod-design{display:block}body.batch-design #editorRibbon{display:none!important}
 body.batch-editor .top .mods,body.batch-editor #backLnk,body.batch-editor #btnBuild{display:none!important}
 body.mockup-mode .studio,body.embed.mockup-mode .studio{display:block;max-width:none;padding:0}body.mockup-mode .studio>.insp,body.mockup-mode #histNote{display:none}body.mockup-mode .studio>main{width:100%}
-</style></head><body class="guides">
+</style><link rel="stylesheet" href="/design-glass.css"></head><body class="guides">
 <header class="top">
   <a href="/" class="brand">Minuet</a>
   <nav class="mods" id="mods">
@@ -554,7 +554,7 @@ body.mockup-mode .studio,body.embed.mockup-mode .studio{display:block;max-width:
         <div class="body">
           <div id="exportEmpty" class="empty">还没有生成物 —— 先去「设计」模块生成三件套。</div>
           <div id="exportBody" hidden>
-            <div class="mockupExport"><h3>九视图商品图</h3><p class="muted">包含专辑封面商品图、三视图总预览、九视图总预览、内外展开组合图和九张独立商品图。下载 ZIP 时还会打包原有素材及打印文件。</p><div class="dlRow"><a id="downloadMockupZip" class="btn" hidden>下载全部文件 ZIP</a><button id="refreshMockupImages" class="plain" type="button">重新生成商品图</button><span id="mockupZipStatus" class="muted" role="status"></span></div><div id="mockupGallery" style="margin:16px 0 24px"></div></div>
+            <div class="mockupExport"><h3>九视图商品图</h3><p class="muted">包含两版专辑封面商品图（原版纸纹、冷灰棚拍）、三视图总预览、九视图总预览、内外展开组合图和九张独立商品图。下载 ZIP 时还会打包原有素材及打印文件。</p><div class="dlRow"><a id="downloadMockupZip" class="btn" hidden>下载全部文件 ZIP</a><button id="refreshMockupImages" class="plain" type="button">重新生成商品图</button><span id="mockupZipStatus" class="muted" role="status"></span></div><div id="mockupGallery" style="margin:16px 0 24px"></div></div>
             <div id="dlList"></div>
             <div class="dlRow" style="margin-top:12px">
               <a id="lnkZip" href="#" hidden>原素材包</a>
@@ -562,6 +562,15 @@ body.mockup-mode .studio,body.embed.mockup-mode .studio{display:block;max-width:
             </div>
             <p class="cap">全部文件 ZIP 包含原有素材、打印文件、项目资料及全部商品图。</p>
           </div>
+        </div>
+      </section>
+      <section class="card" id="batchAssetCard" hidden>
+        <div class="head"><h2>原有素材与完整打印文件</h2></div>
+        <div class="body">
+          <label>专辑：<select class="batchMockupSelect" aria-label="选择素材与打印文件专辑"></select></label>
+          <h3>打印文件</h3><div id="batchPrintFiles"></div>
+          <h3>原有素材</h3><div id="batchRawAssets"></div>
+          <p class="cap">文件可单独打开查看，下载请使用全部专辑文件 ZIP。</p>
         </div>
       </section>
       <section class="card" id="batchProductCard" hidden>
@@ -1507,25 +1516,36 @@ $('#btnBuild').onclick=async()=>{
 };
 
 /* ---------------- 导出清单 ---------------- */
-function renderDownloads(){
-  if(!LAST)return;
-  const fu=(n)=>'/api/design/file?jid='+encodeURIComponent(LAST.jid)+'&name='+encodeURIComponent(n);
-  const P=(SPEC&&SPEC.parts)||{};
+function exportPrintRows(item){
+  const fu=(n)=>'/api/design/file?jid='+encodeURIComponent(item.jid)+'&name='+encodeURIComponent(n);
   const rows=[
     /* 旧三件套（盘面/封面折件/封底条）已移除：与素材拆件、拼版页重复 */
-    {ic:'PNG',t:'1:1 版面总览',s:'含裁切/折线/尺寸标注/50mm 校验尺',u:fu('★版面总览-1比1.png')},
-    {ic:'A4',t:'A4 竖版拼版 · 7套/页',s:'A4 实际尺寸（封面折件+封底条 · 无盘面）· 推荐',u:LAST.printUrl},
-    {ic:'PDF',t:'竖版拼版 PDF',s:'与 PNG 同源，可直接送打印',u:LAST.printPdfUrl},
-    {ic:'A4',t:'A4 横版拼版（备用）',s:'297×210mm · 3列带盘面',u:LAST.printLandscapeUrl||''},
+    {ic:'PNG',t:'1:1 版面总览',s:'含裁切/折线/尺寸标注/50mm 校验尺',u:item.sheetUrl??fu('★版面总览-1比1.png')},
+    {ic:'A4',t:'A4 竖版拼版 · 7套/页',s:'A4 实际尺寸（封面折件+封底条 · 无盘面）· 推荐',u:item.printUrl},
+    {ic:'PDF',t:'竖版拼版 PDF',s:'与 PNG 同源，可直接送打印',u:item.printPdfUrl},
+    {ic:'A4',t:'A4 横版拼版（备用）',s:'297×210mm · 3列带盘面',u:item.printLandscapeUrl||''},
     /* 盘面拼版页不进导出清单：用户 2026-10-28 拍板不要，2026-10-29 上游误加回后再删 */
   ];
-  (LAST.splitFiles||[]).forEach((sf,i)=>{
-    rows.push({ic:'PNG',t:'素材·'+sf.name,s:'与素材库命名一致 · 实际尺寸',u:sf.url});
-  });
-  $('#dlList').innerHTML=rows.filter(r=>r.u).map(r=>`
+  return rows;
+}
+function exportAssetRows(item){
+  return (item.splitFiles||[]).map(sf=>({ic:'PNG',t:'素材·'+sf.name,s:'与素材库命名一致 · 实际尺寸',u:sf.url}));
+}
+function exportRowsHtml(rows){
+  return rows.filter(r=>r.u).map(r=>`
     <div class="dlItem"><div class="ic">${r.ic}</div>
       <div class="t"><b>${esc(r.t)}</b><small>${esc(r.s)}</small></div>
-      <a class="plain sm" href="${r.u}" target="_blank" rel="noopener">打开</a></div>`).join('');
+      <a class="plain sm" href="${esc(r.u)}" target="_blank" rel="noopener">打开</a></div>`).join('');
+}
+function renderBatchAssets(item){
+  $('#batchAssetCard').hidden=!BATCH||!item;
+  $('#batchPrintFiles').innerHTML=item?exportRowsHtml(exportPrintRows(item)):'';
+  $('#batchRawAssets').innerHTML=item?exportRowsHtml(exportAssetRows(item)):'';
+}
+function renderDownloads(){
+  if(!LAST)return;
+  $('#batchAssetCard').hidden=true;
+  $('#dlList').innerHTML=exportRowsHtml([...exportPrintRows(LAST),...exportAssetRows(LAST)]);
   $('#exportBody').hidden=false;$('#exportEmpty').hidden=true;
 }
 $('#btnSpec').onclick=()=>{
@@ -1547,7 +1567,7 @@ function updateBatchSelectors(){
  document.querySelectorAll('.batchMockupSelect').forEach(select=>{select.replaceChildren();batchMockups.forEach((item,i)=>{const option=document.createElement('option');option.value=String(i);option.textContent=[item.artist,item.album].filter(Boolean).join(' · ');select.append(option)});select.value=String(Math.max(0,batchMockups.findIndex(item=>LAST&&item.key===LAST.batchKey)))});
  $('#batchMockupPick').hidden=!batchMockups.length;$('#batchExportPick').hidden=true;
 }
-function chooseBatchMockup(index){const item=batchMockups[index];if(!item)return;if(mockupPending){clearTimeout(mockupTimer);mockupPending=false;$('#refreshMockupImages').disabled=false}LAST={jid:item.jid,batchNo:item.batchNo,batchKey:item.key,syncRevision:item.syncRevision,album:item.album,artist:item.artist};mockupDirty=true;ensureMockup();updateBatchSelectors();if(!item.key&&!$('#mod-export').hidden&&!mockupPending)startMockupExport()}
+function chooseBatchMockup(index){const item=batchMockups[index];if(!item)return;if(mockupPending){clearTimeout(mockupTimer);mockupPending=false;$('#refreshMockupImages').disabled=false}LAST={jid:item.jid,batchNo:item.batchNo,batchKey:item.key,syncRevision:item.syncRevision,album:item.album,artist:item.artist};mockupDirty=true;ensureMockup();updateBatchSelectors();renderBatchAssets(item);if(!item.key&&!$('#mod-export').hidden&&!mockupPending)startMockupExport()}
 document.querySelectorAll('.batchMockupSelect').forEach(select=>select.onchange=()=>chooseBatchMockup(Number(select.value)));
 let batchProductsDirty=false,allProductRunning=false,allProductRerun=false,allProductUrls=[],batchProductFrame=null;
 const BATCH_COMPARISON_NAME='★多专辑对照图.png';
@@ -1691,7 +1711,7 @@ function batchGalleryHtml(items){
 async function runBatch(){
   if(batchRunning||!batchList.length)return;
   batchRunning=true;renderBatch();err('');$('#batchDesignBuild').disabled=true;const status=$('#batchDesignStatus');
-  const previous=batchMockups;batchMockups=[];updateBatchSelectors();$('#batchRes').hidden=false;$('#batchGallery').replaceChildren();
+  const previous=batchMockups;batchMockups=[];updateBatchSelectors();renderBatchAssets(null);$('#batchRes').hidden=false;$('#batchGallery').replaceChildren();
   const results=[],mockups=[],failures=[];
   try{
     const drafts=batchList.map((a,i)=>{
@@ -1723,7 +1743,7 @@ async function runBatch(){
       try{
         const r=await fetch('/api/design/build',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}),d=await r.json();
         if(!r.ok)throw Error(d.error||('HTTP '+r.status));
-        mockups[i]={jid:String(d.jid),batchNo:'',key:String(i),syncRevision:String(Date.now())+'-'+i,album:body.album,artist:body.artist};
+        mockups[i]={jid:String(d.jid),batchNo:'',key:String(i),syncRevision:String(Date.now())+'-'+i,album:body.album,artist:body.artist,splitFiles:d.splitFiles||[],sheetUrl:d.sheetUrl,printUrl:d.printPortraitUrl||d.printUrl,printPdfUrl:d.printPortraitPdfUrl||d.printPdfUrl,printLandscapeUrl:d.printLandscapeUrl||(d.printPortraitUrl?d.printUrl:'')};
         const fu=name=>'/api/design/file?jid='+encodeURIComponent(d.jid)+'&name='+encodeURIComponent(name);
         results[i]={no:String(i+1).padStart(2,'0'),album:body.album,artist:body.artist,mood:'',style:'',parts:['part-disc.png','part-cover.png','part-strip.png'].map(fu),printUrl:d.printPortraitUrl||d.printUrl,printPdfUrl:d.printPortraitPdfUrl||d.printPdfUrl,sheetUrl:fu('★版面总览-1比1.png')};
         $('#batchGallery').innerHTML=batchGalleryHtml(results.filter(Boolean));
@@ -1745,7 +1765,7 @@ async function runBatch(){
     status.textContent=`已生成 ${successful.length}/${count} 张专辑`+(failed.length?'；失败：'+failed.join('、'):'');$('#batchState').textContent=status.textContent;
     if(batchMockups.length)generateAllBatchProducts();
     if(successful.length===count)showMod('print');
-  }catch(e){batchMockups=previous;status.textContent='批量生成失败：'+e.message;$('#batchState').textContent=status.textContent}
+  }catch(e){batchMockups=previous;updateBatchSelectors();renderBatchAssets(batchMockups.find(item=>item.key===LAST?.batchKey));status.textContent='批量生成失败：'+e.message;$('#batchState').textContent=status.textContent}
   finally{batchRunning=false;$('#batchDesignBuild').disabled=false;renderBatch()}
 }
 $('#btnBatch').onclick=()=>runBatch();$('#batchDesignBuild').onclick=()=>runBatch();
@@ -1753,8 +1773,8 @@ async function recoverBatch(jid){
  const response=await fetch('/api/design/state?jid='+encodeURIComponent(jid));if(!response.ok)throw Error('无法读取批量结果');
  const meta=await response.json();if(meta.kind!=='minicd-design-batch'||!Array.isArray(meta.albums))throw Error('该项目不是批量结果');
  const fu=name=>'/api/design/file?jid='+encodeURIComponent(jid)+'&name='+encodeURIComponent(name);
- const items=meta.albums.map(a=>({...a,parts:['disc','cover','strip'].map(part=>fu(a.no+'-'+part+'.png')),printUrl:fu(a.no+'-打印拼版-A4竖版7套.png'),printPdfUrl:fu(a.no+'-打印拼版-A4竖版7套.pdf'),sheetUrl:fu(a.no+'-★版面总览-1比1.png')}));
- batchList=meta.albums.map(a=>({...a,pic:location.origin+fu(a.no+'-封面.png')}));renderBatch();renderBatchDesign();$('#btnBatch').hidden=true;document.querySelectorAll('#batchList .bx').forEach(button=>button.hidden=true);batchMockups=meta.albums.map(a=>({jid,batchNo:String(a.no),key:String(meta.albums.indexOf(a)),album:a.album,artist:a.artist}));
+ const items=meta.albums.map(a=>({...a,parts:['disc','cover','strip'].map(part=>fu(a.no+'-'+part+'.png')),printUrl:a.printUrl||'',printPdfUrl:a.printPdfUrl||'',sheetUrl:a.sheetUrl||''}));
+ batchList=meta.albums.map(a=>({...a,pic:location.origin+fu(a.no+'-封面.png')}));renderBatch();renderBatchDesign();$('#btnBatch').hidden=true;document.querySelectorAll('#batchList .bx').forEach(button=>button.hidden=true);batchMockups=items.map((a,i)=>({...a,jid,batchNo:String(a.no),key:String(i)}));
  $('#batchRes').hidden=false;renderBatchPrint(items);$('#batchGallery').innerHTML=batchGalleryHtml(items);
  $('#batchState').textContent='已恢复批量结果 · 共 '+items.length+' 张';$('#singleExportCard').hidden=true;$('#batchProductCard').hidden=false;chooseBatchMockup(0);generateAllBatchProducts();
 }
@@ -1929,4 +1949,4 @@ async function loadProject(jid){
   if(PIC) readDesign();
 }
 if(JID) loadProject(JID);
-</script></body></html>
+</script><script src="/design-glass.js"></script></body></html>

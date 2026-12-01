@@ -97,6 +97,7 @@ from design_service import SERVICE as DESIGN  # noqa: E402
 # 作品库合并：迷你CD 的任务落在另一个目录（outputs/迷你CD设计/），
 # 必须拿到它的 OUT_DIR / list_projects / trash_project 才能并进同一份列表。
 import design_service as DSDESIGN  # noqa: E402
+import music_player_service as PLAYER  # noqa: E402
 import artist_catalog  # noqa: E402
 from product_export import (  # noqa: E402
     MAX_PRODUCT_ARCHIVE_BYTES, MAX_PRODUCT_BYTES, encode_product_jpeg, save_product_archive,
@@ -118,6 +119,7 @@ from fetch_kugou import (  # noqa: E402
     search_song as search_song_kg,
     singer_hot_songs as hot_songs_kg,
 )
+from fetch_extra import hot_songs_kw, hot_songs_mg  # noqa: E402
 from make_player import make as make_player  # noqa: E402
 from player_style import renderable_style_count, resolve_player_style  # noqa: E402
 from make_set import (  # noqa: E402
@@ -717,6 +719,9 @@ def design_job_card(it):
         "counts": {"minicd": it.get("count") or 1, "parts": it.get("fileCount") or 0},
         "inMemory": False,
         "thumb": it.get("thumb") or None,
+        "coverUrl": files.get("cover") or files.get("cover01") or None,
+        "discUrl": files.get("disc") or files.get("disc01") or None,
+        "stripUrl": files.get("strip") or files.get("strip01") or None,
         "overviewUrl": files.get("sheet"),
         "zipUrl": it.get("zipUrl") or ("/api/design/zip?jid=%s" % jid),
         "embedUrl": "/design?jid=%s&embed=1&from=proj" % quote(jid),
@@ -1690,8 +1695,143 @@ def pick_source(artist, mode, want):
     """
     src_used, ar, pool, notes = None, None, [], []
     fallback_ar, fallback_pool = None, []
-    if mode not in ("auto", "163", "qq", "kugou"):
+    if mode not in ("auto", "all", "163", "qq", "kugou", "kuwo", "migu"):
         mode = "auto"
+
+    if mode == "all":
+        import re as _re
+        # 五平台智能聚合：并行查询 QQ音乐 + 网易云 + 咪咕 + 酷狗 + 酷我，按歌名去重合并并保留每首歌真实来源
+        def _fetch_163():
+            a1, p1, e1 = hot_songs_ex(artist, want)
+            if e1 or not p1:
+                return None, [], e1
+            for s in p1:
+                s["_src"] = "163"
+            return a1, p1, None
+
+        def _fetch_qq():
+            try:
+                qmid, qname = search_singer_mid(artist)
+                if not qmid:
+                    return None, [], None
+                pq = hot_songs_q(qmid, want)
+                for s in pq:
+                    s["_src"] = "qq"
+                return {"id": qmid, "name": qname}, pq, None
+            except Exception as exc:
+                return None, [], f"{type(exc).__name__}: {exc}"
+
+        def _fetch_kg():
+            try:
+                rows = search_singer_kg(artist, 10)
+                exact = next((r for r in rows if r["name"] == artist), None)
+                row = exact or (rows[0] if rows else None)
+                if not row:
+                    return None, [], None
+                pk = hot_songs_kg(row["id"], min(want, 20))
+                for s in pk:
+                    s["_src"] = "kugou"
+                return {"id": row["id"], "name": row["name"]}, pk, None
+            except Exception as exc:
+                return None, [], f"{type(exc).__name__}: {exc}"
+
+        def _fetch_mg():
+            try:
+                pm = hot_songs_mg(artist, min(want, 25))
+                for s in pm:
+                    s["_src"] = "migu"
+                return ({"id": artist, "name": artist} if pm else None), pm, None
+            except Exception as exc:
+                return None, [], f"{type(exc).__name__}: {exc}"
+
+        def _fetch_kw():
+            try:
+                pw = hot_songs_kw(artist, min(want, 25))
+                for s in pw:
+                    s["_src"] = "kuwo"
+                return ({"id": artist, "name": artist} if pw else None), pw, None
+            except Exception as exc:
+                return None, [], f"{type(exc).__name__}: {exc}"
+
+        with ThreadPoolExecutor(max_workers=5) as ex:
+            f_qq = ex.submit(_fetch_qq)
+            f_163 = ex.submit(_fetch_163)
+            f_mg = ex.submit(_fetch_mg)
+            f_kg = ex.submit(_fetch_kg)
+            f_kw = ex.submit(_fetch_kw)
+            a_qq, p_qq, e_qq = f_qq.result()
+            a_163, p_163, e_163 = f_163.result()
+            a_mg, p_mg, e_mg = f_mg.result()
+            a_kg, p_kg, e_kg = f_kg.result()
+            a_kw, p_kw, e_kw = f_kw.result()
+
+        ar = a_163 or a_qq or a_mg or a_kg or a_kw
+        seen_names = set()
+        merged = []
+        # 优先保留网易云（若命中率达标）与 QQ音乐，再补咪咕、酷狗、酷我独有曲目
+        order_pools = []
+        if p_163 and lead_rate(p_163, artist) >= LEAD_MIN:
+            order_pools.append(("网易云", p_163))
+            order_pools.append(("QQ音乐", p_qq))
+        else:
+            order_pools.append(("QQ音乐", p_qq))
+            if p_163:
+                order_pools.append(("网易云", p_163))
+        order_pools.append(("咪咕", p_mg))
+        order_pools.append(("酷狗", p_kg))
+        order_pools.append(("酷我", p_kw))
+
+        src_counts = []
+        for label, plist in order_pools:
+            added = 0
+            for s in plist:
+                norm_n = _re.sub(r"[\s\(\（\[【].*?[\)\）\]】]|\s+", "", str(s.get("name") or "").lower())
+                if not norm_n or norm_n in seen_names:
+                    continue
+                seen_names.add(norm_n)
+                if s.get("_src") == "kugou" and not s.get("pic") and s.get("album_id"):
+                    try:
+                        s["pic"] = kugou_cover_url(s.get("album_id"))
+                    except Exception:
+                        s["pic"] = ""
+                merged.append(s)
+                added += 1
+                if len(merged) >= max(want, 60):
+                    break
+            if added:
+                src_counts.append(f"{label} {added} 首")
+            if len(merged) >= max(want, 60):
+                break
+        if src_counts:
+            notes.append("五平台聚合去重：" + " + ".join(src_counts))
+        for label, err in (("QQ音乐", e_qq), ("网易云", e_163), ("咪咕", e_mg), ("酷狗", e_kg), ("酷我", e_kw)):
+            if err:
+                notes.append(f"⚠ {label}异常：{err}")
+        return ("all" if merged else None), ar, merged, notes
+
+    if mode == "migu":
+        try:
+            pool = hot_songs_mg(artist, want)
+            if pool:
+                ar = {"id": artist, "name": artist, "picUrl": pool[0].get("pic") or ""}
+                src_used = "migu"
+            else:
+                notes.append("咪咕音乐没有找到该歌手的歌曲")
+        except Exception as e:
+            notes.append(f"⚠ 咪咕音乐接口异常：{type(e).__name__}: {e}")
+        return src_used, ar, pool, notes
+
+    if mode == "kuwo":
+        try:
+            pool = hot_songs_kw(artist, want)
+            if pool:
+                ar = {"id": artist, "name": artist, "picUrl": pool[0].get("pic") or ""}
+                src_used = "kuwo"
+            else:
+                notes.append("酷我音乐没有找到该歌手的歌曲")
+        except Exception as e:
+            notes.append(f"⚠ 酷我音乐接口异常：{type(e).__name__}: {e}")
+        return src_used, ar, pool, notes
 
     if mode in ("auto", "163"):
         ar, pool, err = hot_songs_ex(artist, want)
@@ -2475,6 +2615,9 @@ class Handler(BaseHTTPRequestHandler):
     # ---------- OPTIONS（跨来源预检） ----------
     def do_OPTIONS(self):
         self._sent = False
+        u = urlparse(self.path)
+        if PLAYER.handle(self, u.path, parse_qs(u.query), "OPTIONS"):
+            return
         try:
             self.send_response(204)
             self.send_header("Content-Length", "0")
@@ -2484,11 +2627,19 @@ class Handler(BaseHTTPRequestHandler):
         except Exception:
             pass
 
+    def do_DELETE(self):
+        self._sent = False
+        u = urlparse(self.path)
+        if not PLAYER.handle(self, u.path, parse_qs(u.query), "DELETE"):
+            self.send_error(501)
+
     # ---------- GET ----------
     def do_GET(self):
         self._sent = False
         u = urlparse(self.path)
         p, q = u.path, parse_qs(u.query)
+        if PLAYER.handle(self, p, q, "GET"):
+            return
         # 轮询与静态资源太吵，不记；其余请求留痕，便于事后复盘。
         # 带上 UA 与 Referer：排查「请求到底从哪个页面发出来的」时，
         # 这两个头是唯一能把源头钉死的证据（页面 origin 一看 Referer 就清楚）。
@@ -2521,6 +2672,16 @@ class Handler(BaseHTTPRequestHandler):
                 if not target.startswith(base + os.sep) or not os.path.isfile(target):
                     return self._json({"error": "not found"}, 404)
                 return self._file(target)
+            if p in ("/mini3d", "/mini3d/", "/mini3d/index.html"):
+                return self._file(os.path.join(HERE, "mini3d", "index.html"))
+            for mini3d_dir in ("assets", "reference"):
+                prefix = "/mini3d/" + mini3d_dir + "/"
+                if p.startswith(prefix):
+                    base = os.path.realpath(os.path.join(HERE, "mini3d", mini3d_dir))
+                    target = os.path.realpath(os.path.join(base, unquote(p[len(prefix):])))
+                    if not target.startswith(base + os.sep) or not os.path.isfile(target):
+                        return self._json({"error": "not found"}, 404)
+                    return self._file(target)
             if p == "/api/ping":
                 kc_ok, kc_why = keychain_ready()
                 sh_ok, sh_why = shop_ready()
@@ -2546,7 +2707,7 @@ class Handler(BaseHTTPRequestHandler):
                                    "shopStyles": (shop_styles() if sh_ok else [])})
             if p in ("/", "/index.html"):
                 return self._file(os.path.join(HERE, "index.html"))
-            if p in ("/artist-browser.js", "/artist-browser.css"):
+            if p in ("/artist-browser.js", "/artist-browser.css", "/studio-glass.js", "/studio-glass.css", "/design-glass.css", "/design-glass.js", "/glass-tokens.css", "/theme-sync.js", "/player-glass.css", "/player-glass.js", "/player-immersive.css", "/player-immersive.js", "/player-audiofx.js", "/player-library.js"):
                 return self._file(os.path.join(HERE, p[1:]))
             if p == "/favicon.ico":
                 return self._json({}, 404)
@@ -2643,11 +2804,13 @@ class Handler(BaseHTTPRequestHandler):
                     "songs": [{
                         "id": s["id"], "name": s["name"], "artist": s["artists"],
                         "album": s["album"], "dur": fmt_dur(s["dur_ms"]),
+                        "source": s.get("_src") or src,
                         # QQ 热门接口给的是 albummid；这里直接转为封面 URL，
                         # 前端点“制作”无需再等一次单曲搜索才显示该曲封面。
-                        "pic": (cover_url_q(s.get("pic") or "") if src == "qq"
-                                else cover_url(s.get("pic") or "", 800)),
-                        "albummid": ((s.get("pic") or "") if src == "qq" else ""),
+                        "pic": (cover_url_q(s.get("pic") or "") if (s.get("_src") or src) == "qq"
+                                else ((s.get("pic") or "") if (s.get("_src") or src) in ("migu", "kuwo")
+                                      else cover_url(s.get("pic") or "", 800))),
+                        "albummid": ((s.get("pic") or "") if (s.get("_src") or src) == "qq" else ""),
                     } for s in pool],
                 }
                 # albums=1：搜一次歌手，顺手把「全部专辑」也带回来，前端两个出口
@@ -2905,6 +3068,8 @@ class Handler(BaseHTTPRequestHandler):
         self._sent = False
         u = urlparse(self.path)
         p, q = u.path, parse_qs(u.query)
+        if PLAYER.handle(self, p, q, "POST"):
+            return
         slog("REQ", "POST %s | UA=%s | REF=%s"
              % (self.path[:110],
                 (self.headers.get("User-Agent") or "")[:70],

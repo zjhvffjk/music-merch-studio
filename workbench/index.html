@@ -4,6 +4,7 @@
 <meta charset="UTF-8" data-page-node-id="lLVyd1VDva7pFCmGMAibBN">
 <meta name="viewport" content="width=device-width, initial-scale=1.0" data-page-node-id="jknk725HEfUUfYQSd8tcrn">
 <title>拾音工坊 · 音乐周边制作</title>
+<script src="/theme-sync.js"></script>
 <style>
 :root{
   --bg:#f4f5f7; --panel:#ffffff; --card:#ffffff; --card2:#f1f2f5;
@@ -955,6 +956,7 @@ html:not([data-theme="dark"]) .song-maker-replace:hover{color:#fffdf6;border-bot
 </style>
 <link rel="stylesheet" href="/artist-browser.css">
 <link rel="stylesheet" href="/mini-mockup/studio-menu.css">
+<link rel="stylesheet" href="/studio-glass.css">
 </head>
 <body data-page-node-id="Na2JkVOieEwQ90ny6oba1N">
 <div id="conn" class="conn" hidden></div>
@@ -1726,6 +1728,7 @@ function trackTitleCell(track, album, showArtist){
 
 function renderArtistResultStage(data){
   LAST_ARTIST_DATA=data;
+  window.__WORKBENCH_LAST_ARTIST__=data;
   hideAppBack();
   const box=$('#albStage'); if(!box) return;
   const albCtx=data._album||null;
@@ -3169,6 +3172,8 @@ $('#btnOpen').onclick = async ()=>{
 
 let LIB_JOBS = [];        // 最近一次拉到的列表
 let LIB_CAT  = 'all';     // 品类筛选：all | work（商品图）| minicd（迷你CD设计）
+let LIB_QUERY = '';
+let LIB_LOAD_REVISION = 0; // 已确认回收时，让更早发出的列表请求失效
 const LIB_OPEN = {};      // 哪些卡片展开了"回看"
 /* 选中的作品：键 = libKey(j)。只影响渲染（libPaint 读它），
    不反过来被渲染改写 —— 所以勾选框点一下不必重画整个列表。 */
@@ -3332,7 +3337,7 @@ function libKey(j){ return (j && (j.cat || 'work')) + ':' + (j && j.id); }
 
 /* 选中／取消一条。on 省略 = 反过来。 */
 function libPick(key, on){
-  const j = LIB_JOBS.find(x => libKey(x) === key);
+  const j = libFiltered().find(x => libKey(x) === key);
   if(!j) return;
   if(typeof on !== 'boolean') on = !LIB_SEL.has(key);
   if(on) LIB_SEL.add(key); else LIB_SEL.delete(key);
@@ -3414,12 +3419,14 @@ async function libDelSel(){
       {ids: list.map(j => ({id: j.id, cat: j.cat || ''}))});
     const moved  = r.moved  || [];
     const failed = r.failed || [];
+    if(moved.length) LIB_LOAD_REVISION++;
     moved.forEach(m => {
       libForget(m.id);
       delete LIB_OPEN[m.id];
       LIB_JOBS = LIB_JOBS.filter(x => x.id !== m.id);
     });
     libPaint();
+    if(moved.length) libNotifyChanged('batch-delete');
     if(failed.length)
       // 失败必须被看见：一句 toast 会被错过，而这几条其实还躺在库里
       alert('有 ' + failed.length + ' 条没能移入回收站：\n\n'
@@ -3468,9 +3475,8 @@ function libRow(j){
     if(c.shop) bits.push(`商品图 ${c.shop}`);
     if(c.grids) bits.push(`拼版 ${c.grids}`);
   }
-  const srcTag = j.source ? ` · ${j.source === 'qq' ? 'QQ音乐' : j.source === 'kugou' ? '酷狗音乐' : '网易云'}` : '';
-  const modeTag = mini ? '迷你CD设计'
-    : ({artist:'歌手热门', album:'专辑全集', song:'单曲指定', upload:'上传封面'}[j.mode] || j.mode || '');
+  const srcTag = j.source ? ` · ${libSourceLabel(j.source)}` : '';
+  const modeTag = libModeLabel(j);
   // 迷你CD 是同步出件，没有"耗时"这个概念
   const when = esc(libWhen(j.createdTs, j.created));
   const zipHref = mini ? (j.zipUrl || '') : ('/api/zip?id=' + j.id);
@@ -3500,51 +3506,85 @@ function libRow(j){
   </div>`;
 }
 
-/* 按品类筛出要显示的那一截（商品图与迷你CD 混在一条时间线里） */
-function libFiltered(){
-  if(LIB_CAT === 'minicd') return LIB_JOBS.filter(j => j.cat === 'minicd');
-  if(LIB_CAT === 'work')   return LIB_JOBS.filter(j => j.cat !== 'minicd');
-  return LIB_JOBS;
+function libSourceLabel(source){
+  return source === 'qq' ? 'QQ音乐' : source === 'kugou' ? '酷狗音乐' : '网易云';
 }
+
+function libModeLabel(j){
+  return j.cat === 'minicd' ? '迷你CD设计'
+    : ({artist:'歌手热门', album:'专辑全集', song:'单曲指定', upload:'上传封面'}[j.mode] || j.mode || '');
+}
+
+/* 渲染、计数和批量操作共用当前筛选范围。 */
+function libFiltered(){
+  return LIB_JOBS.filter(j => {
+    const mini = j.cat === 'minicd';
+    if(LIB_CAT !== 'all' && mini !== (LIB_CAT === 'minicd')) return false;
+    if(!LIB_QUERY) return true;
+    const fields = [j.title || '未命名', j.artist, j.album, libWhen(j.createdTs, j.created),
+      j.id, j.cat || 'work', mini ? '迷你CD设计' : '商品图', libModeLabel(j),
+      j.source, j.source && libSourceLabel(j.source), j.mood, j.style];
+    return fields.some(value => String(value ?? '').toLowerCase().includes(LIB_QUERY))
+      || (j.items || []).some(it => [it.name, it.artist, it.album].some(
+        value => String(value ?? '').toLowerCase().includes(LIB_QUERY)));
+  });
+}
+
+window.setLibQuery = function(q){
+  const query = String(q ?? '').trim().toLowerCase();
+  if(query === LIB_QUERY) return;
+  LIB_QUERY = query;
+  LIB_SEL.clear();
+  libPaint();
+};
 
 function libPaint(){
   const bd = $('#libbd');
   const list = libFiltered();
   const catName = LIB_CAT === 'minicd' ? '迷你CD设计' : '商品图';
   if(!list.length){
-    bd.innerHTML = '<div class="libleer">' + (LIB_JOBS.length
+    bd.innerHTML = '<div class="libleer">' + (LIB_QUERY ? '当前筛选没有匹配的作品。' : LIB_JOBS.length
       ? ('这个品类下还没有作品（' + esc(catName) + '）。<br>切回「全部」看看。')
       : ('还没有任何作品。<br>在左侧配好参数、点「开始生成」做一批，就会自动出现在这里。'))
       + '</div>';
-    $('#libsum').textContent = LIB_JOBS.length
+    $('#libsum').textContent = LIB_QUERY ? '匹配 0 条' : LIB_JOBS.length
       ? ('共 ' + LIB_JOBS.length + ' 条 · 这个品类下 0 条') : '';
     libSelUI();
     return;
   }
-  $('#libsum').textContent = LIB_CAT === 'all'
-    ? ('共 ' + list.length + ' 条 · 最近的排在最前')
-    : (catName + ' ' + list.length + ' 条 · 全部 ' + LIB_JOBS.length + ' 条');
+  $('#libsum').textContent = LIB_QUERY
+    ? ('匹配 ' + list.length + ' 条 · 全部 ' + LIB_JOBS.length + ' 条')
+    : LIB_CAT === 'all'
+      ? ('共 ' + list.length + ' 条 · 最近的排在最前')
+      : (catName + ' ' + list.length + ' 条 · 全部 ' + LIB_JOBS.length + ' 条');
   bd.innerHTML = list.map(libRow).join('');
   libSelUI();
 }
 
+function libNotifyChanged(reason){
+  document.dispatchEvent(new CustomEvent('workbench:library-changed', {detail: {reason}}));
+}
+
 async function libLoad(quiet){
+  const revision = ++LIB_LOAD_REVISION;
   $('#libsum').textContent = '读取中…';
   try{
     const d = await jget('/api/jobs');
+    if(revision !== LIB_LOAD_REVISION) return;
     LIB_JOBS = d.jobs || [];
     libPaint();
+    libNotifyChanged('refresh');
     if(!quiet) toast(`已载入 ${LIB_JOBS.length} 条作品`);
   }catch(e){
-    $('#libbd').innerHTML = `<div class="libleer">读取失败：${esc(e.message)}</div>`;
-    $('#libsum').textContent = '';
+    if(revision !== LIB_LOAD_REVISION) return;
+    $('#libsum').textContent = '读取失败：' + e.message;
   }
 }
 
 /* 打开作品库。cat 可选（'minicd' / 'work' / 'all'）：
    左栏「项目库」入口、以及从设计页返回时，用它预选品类。 */
 function libOpen(cat){
-  if(cat) libSetCat(cat);
+  if(cat){ libSetCat(cat); libPaint(); }
   $('#lib').classList.add('on');
   libLoad(true);
 }
@@ -3571,7 +3611,8 @@ async function libReveal(id){
 }
 
 async function libDel(id){
-  const j = LIB_JOBS.find(x=>x.id === id) || {};
+  const j = libFiltered().find(x=>x.id === id);
+  if(!j) return;
   // 2026-09-19 起后端改成「移入 <所在库>/_trash/<时间戳>-<id>/」——**不是删除**。
   // 所以文案必须跟着改：说成「删除且无法恢复」会让用户以为点完就没了，
   // 而真实语义是能捞回来的；只说「移走」又不提去哪儿找，用户同样不敢点。
@@ -3584,11 +3625,14 @@ async function libDel(id){
       '想找回，把它从 _trash/ 移回上一级目录即可。'))
     return;
   try{
-    await jpost('/api/jobs/delete', {id, cat: j.cat || ''});
+    const r = await jpost('/api/jobs/delete', {id, cat: j.cat || ''});
+    if(!r.ok) throw new Error('服务未确认作品已移入回收站');
+    LIB_LOAD_REVISION++;
     libForget(id);
     delete LIB_OPEN[id];
     LIB_JOBS = LIB_JOBS.filter(x=>x.id !== id);
     libPaint();
+    libNotifyChanged('delete');
     toast('已移入回收站（未删除）');
   }catch(e){
     toast('移入回收站失败：' + e.message);
@@ -3827,6 +3871,13 @@ $('.brand h1').ondblclick = ()=> showConn(true);
 <script src="/artist-browser.js"></script>
 <script src="/mini-mockup/studio-menu.js"></script>
 <script type="module" src="/mini-mockup/keychain-watermark.js"></script>
+<link rel="stylesheet" href="/player-glass.css">
+<link rel="stylesheet" href="/player-immersive.css">
+<script src="/studio-glass.js"></script>
+<script src="/player-glass.js"></script>
+<script src="/player-audiofx.js"></script>
+<script src="/player-library.js"></script>
+<script src="/player-immersive.js"></script>
 </body>
 </html>
 

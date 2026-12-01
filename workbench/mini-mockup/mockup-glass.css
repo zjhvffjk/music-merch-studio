@@ -1,0 +1,219 @@
+@import url('/glass-tokens.css');
+
+/* ==========================================================================
+   拾音工坊 · 九视图样机工作台（/mini-mockup/）统一液态玻璃层
+   沿用全站唯一共享令牌 /glass-tokens.css（独立访问与内嵌 #mockupFrame 均生效）
+   注：保持 #preview 棚拍导出画布与纯白/暖灰/冷灰棚拍背景选项零污染。
+   ========================================================================== */
+
+:root,
+html[data-theme="dark"] {
+  --bg: var(--g-bg);
+  --paper: var(--g-surface-strong);
+  --ink: var(--g-ink);
+  --muted: var(--g-ink-3);
+  --line: var(--g-border);
+  --accent: var(--g-accent);
+  --soft: var(--g-accent-soft);
+  --font: var(--g-font-sans);
+}
+
+body {
+  background:
+    radial-gradient(ellipse 68% 48% at 15% 0%, rgba(69, 227, 194, 0.10), transparent 60%),
+    radial-gradient(ellipse 60% 45% at 88% 12%, rgba(74, 142, 245, 0.10), transparent 60%),
+    var(--g-bg) !important;
+  color: var(--g-ink) !important;
+}
+
+.topbar {
+  background: var(--g-surface-strong) !important;
+  backdrop-filter: var(--g-blur) !important;
+  -webkit-backdrop-filter: var(--g-blur) !important;
+  border-bottom: 1px solid var(--g-border-strong) !important;
+  box-shadow: inset 0 1px 0 var(--g-specular) !important;
+}
+
+.brand span, .panel-heading h1, .panel-heading h2, .stage-top h2, .section-title h3, .asset-name, .dimension-note strong {
+  color: var(--g-ink) !important;
+}
+.panel-heading p, .stage-top span, .dimension-note p, .dimension-note small, .asset-hint, .calibrate-section p, .statusbar, .top-actions .quiet, .top-actions a.quiet, .text-button {
+  color: var(--g-ink-3) !important;
+}
+.inspector-panel .panel-heading p { color: var(--g-accent) !important; }
+
+.project-name {
+  color: var(--g-ink) !important;
+  border-radius: 999px !important;
+}
+.project-name:hover, .project-name:focus {
+  background: var(--g-surface-soft) !important;
+  border-color: var(--g-border-strong) !important;
+}
+
+button {
+  border-radius: 999px !important;
+  border-color: var(--g-border-strong) !important;
+  background: var(--g-surface-soft) !important;
+  color: var(--g-ink-2) !important;
+}
+button:hover {
+  background: var(--g-surface-hover) !important;
+  border-color: var(--g-accent-border) !important;
+  color: var(--g-ink) !important;
+}
+button.primary {
+  background: var(--g-accent) !important;
+  border-color: var(--g-accent) !important;
+  color: var(--g-accent-ink) !important;
+  font-weight: 600 !important;
+}
+button.primary:hover { filter: brightness(1.08); }
+.text-button {
+  background: transparent !important;
+  border-color: transparent !important;
+  border-radius: 0 !important;
+}
+.text-button:hover { color: var(--g-accent) !important; background: transparent !important; }
+
+.assets-panel,
+.inspector-panel {
+  background: var(--g-surface) !important;
+  backdrop-filter: var(--g-blur) !important;
+  -webkit-backdrop-filter: var(--g-blur) !important;
+  border-color: var(--g-border) !important;
+}
+.asset-row {
+  background: transparent !important;
+  border-radius: 0 !important;
+  border-bottom-color: var(--g-border) !important;
+  color: var(--g-ink-2) !important;
+}
+.asset-row.active, .asset-row.active .asset-name, .asset-row.active .asset-action {
+  color: var(--g-accent) !important;
+}
+.asset-preview {
+  background: var(--g-surface-soft) !important;
+  border-color: var(--g-border-strong) !important;
+  border-radius: 8px !important;
+}
+.asset-row.active .asset-preview { border-color: var(--g-accent) !important; }
+
+/* 中央样机区保持完整无缝棚拍画布，不给 #preview 加圆角/阴影割裂画布 */
+.preview-panel {
+  background: #ffffff !important;
+  color: #1e293b !important;
+}
+.preview-panel .stage-top h2 {
+  color: #0f172a !important;
+}
+.preview-panel .stage-top span {
+  color: #64748b !important;
+}
+#preview {
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+.preview-tools button {
+  background: #ffffff !important;
+  border-color: rgba(15, 23, 42, 0.14) !important;
+  color: #334155 !important;
+  backdrop-filter: none !important;
+}
+.preview-tools button:hover {
+  background: #f1f5f9 !important;
+  border-color: var(--g-accent-border) !important;
+  color: #0f172a !important;
+}
+.preview-tools .compare {
+  background: transparent !important;
+  border-color: transparent !important;
+  color: #64748b !important;
+}
+.preview-tools .compare.active {
+  background: rgba(13, 148, 136, 0.12) !important;
+  color: #0f766e !important;
+}
+.view-list {
+  border-top-color: rgba(15, 23, 42, 0.10) !important;
+}
+.view-button {
+  background: transparent !important;
+  border-color: transparent !important;
+  border-radius: 10px !important;
+  color: #64748b !important;
+}
+.view-button:hover {
+  background: transparent !important;
+  color: #0f172a !important;
+}
+.view-button.active { color: #0f766e !important; }
+.view-image {
+  background: #f8fafc;
+  border-color: rgba(15, 23, 42, 0.10) !important;
+  border-radius: 8px !important;
+}
+.view-button.active .view-image {
+  border-color: #0d9488 !important;
+  box-shadow: 0 0 0 1px #0d9488;
+}
+
+.upload-zone {
+  border-radius: 14px !important;
+  border-color: var(--g-border-strong) !important;
+  background: var(--g-surface-soft) !important;
+  color: var(--g-ink-2) !important;
+}
+.upload-zone:hover {
+  border-color: var(--g-accent-border) !important;
+  background: var(--g-accent-soft) !important;
+}
+.segmented {
+  border-color: var(--g-border-strong) !important;
+  border-radius: 999px !important;
+  background: var(--g-surface-soft) !important;
+}
+.segmented button {
+  border: 0 !important;
+  background: transparent !important;
+  color: var(--g-ink-3) !important;
+}
+.segmented .active {
+  background: var(--g-accent) !important;
+  color: var(--g-accent-ink) !important;
+  font-weight: 600 !important;
+}
+select,
+.watermark-fields input[type="text"],
+.watermark-fields input[type="color"] {
+  background: var(--g-surface-soft) !important;
+  border-color: var(--g-border-strong) !important;
+  color: var(--g-ink) !important;
+  border-radius: 8px !important;
+}
+.switch { background: var(--g-border-strong) !important; }
+.toggle-row input:checked + .switch { background: var(--g-accent) !important; }
+
+.statusbar {
+  background: var(--g-surface-strong) !important;
+  border-top-color: var(--g-border) !important;
+}
+
+dialog {
+  border-radius: 20px !important;
+  border-color: var(--g-border-strong) !important;
+  background: var(--g-surface-strong) !important;
+  backdrop-filter: var(--g-blur-heavy) !important;
+  -webkit-backdrop-filter: var(--g-blur-heavy) !important;
+  color: var(--g-ink) !important;
+  box-shadow: inset 0 1px 0 var(--g-specular), var(--g-shadow-lg) !important;
+}
+dialog::backdrop {
+  background: rgba(4, 6, 12, 0.62) !important;
+  backdrop-filter: blur(10px) !important;
+}
+dialog select { background: var(--g-surface-soft) !important; color: var(--g-ink) !important; }
+
+::-webkit-scrollbar { width: 7px; height: 7px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--g-border-strong); border-radius: 999px; }

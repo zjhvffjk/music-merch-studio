@@ -2006,7 +2006,27 @@ def handle(handler, path, query, method):
             if not mp or not mp.is_file():
                 handler._json({"error": "not found"}, 404)
                 return True
-            handler._json(json.loads(mp.read_text(encoding="utf-8")))
+            meta = json.loads(mp.read_text(encoding="utf-8"))
+            if meta.get("kind") == "minicd-design-batch":
+                for album in meta.get("albums", []):
+                    prefix = str(album["no"]) + "-"
+                    def asset_url(name):
+                        filename = prefix + name
+                        if not (mp.parent / filename).is_file():
+                            return ""
+                        return "/api/design/file?jid=%s&name=%s" % (quote(jid), quote(filename))
+                    album["splitFiles"] = [
+                        {"name": name, "url": asset_url(name)}
+                        for name in SPLIT_PART_NAMES if asset_url(name)
+                    ]
+                    for field, name in (
+                        ("sheetUrl", "★版面总览-1比1.png"),
+                        ("printUrl", "打印拼版-A4竖版7套.png"),
+                        ("printPdfUrl", "打印拼版-A4竖版7套.pdf"),
+                        ("printLandscapeUrl", "打印拼版-A4.png"),
+                    ):
+                        album[field] = asset_url(name)
+            handler._json(meta)
             return True
         handler._json({"error": "接口不存在"}, 404)
     except (ValueError, KeyError, TypeError) as e:

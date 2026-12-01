@@ -88,19 +88,39 @@ def _artist_order(ars, artist):
     再拿它去算主唱命中率必然 0%，最后被判「版权不在网易云」整批丢弃，
     用户看到的却是"明明App里有歌，这里搜不到"（2026-10-30 修复）。
     """
+    import re as _re
     target = (artist or "").strip()
+    t_low = target.casefold()
+    t_norm = _re.sub(r"[\s·.\-_]+", "", t_low)
     ids = set()
-    exact, rest = [], []
+    matched, rest = [], []
     for a in ars:
         aid = a.get("id")
         if aid in ids:
             continue
         ids.add(aid)
-        if target and (a.get("name") or "").strip() == target:
-            exact.append(a)
+        name_low = (a.get("name") or "").strip().casefold()
+        name_norm = _re.sub(r"[\s·.\-_]+", "", name_low)
+        aliases = [str(v).strip().casefold() for v in (*(a.get("alias") or []), *(a.get("transNames") or [])) if str(v).strip()]
+        alb = int(a.get("albumSize") or 0)
+        music = int(a.get("musicSize") or 0)
+        mv = int(a.get("mvSize") or 0)
+        pop = min(alb, 60) * 1.2 + min(music, 200) * 0.15 + min(mv, 50) * 0.4
+        n_score = 0.0
+        if t_low and (name_low == t_low or (t_norm and name_norm == t_norm)):
+            n_score = 100.0
+        elif len(t_low) >= 2 and (name_low.endswith(t_low) or name_low.startswith(t_low + " ") or name_low.startswith(t_low + "(") or name_low.startswith(t_low + "（") or (t_norm and name_norm.endswith(t_norm) and len(t_norm) >= 2)):
+            prefix = name_low[:-len(t_low)] if name_low.endswith(t_low) else ""
+            if not prefix or prefix[-1] in ". ·-_/" or prefix.isascii():
+                n_score = 95.0
+        elif t_low and any(al == t_low or (t_norm and _re.sub(r"[\s·.\-_]+", "", al) == t_norm) for al in aliases) and len(aliases) <= 4:
+            n_score = 88.0
+        if n_score > 0:
+            matched.append((n_score + pop, a))
         else:
             rest.append(a)
-    return exact + rest
+    matched.sort(key=lambda pair: pair[0], reverse=True)
+    return [a for _, a in matched] + rest
 
 
 def _fetch_hot(ar, retry, timeout):
