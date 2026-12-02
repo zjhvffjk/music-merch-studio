@@ -13,7 +13,7 @@ sys.path.insert(0, str(ROOT / 'workbench'))
 class BatchAssetExportTests(unittest.TestCase):
     def test_card_order_and_runtime_generation_recovery_switching(self):
         html = (ROOT / 'workbench/design.html').read_text()
-        self.assertLess(html.index('id="batchAssetCard"'), html.index('id="batchProductCard"'))
+        self.assertLess(html.index('id="batchProductCard"'), html.index('id="batchAssetCard"'))
         card = html.split('id="batchAssetCard"', 1)[1].split('</section>', 1)[0]
         self.assertIn('class="batchMockupSelect"', card)
         self.assertIn('id="batchPrintFiles"', card)

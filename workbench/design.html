@@ -179,7 +179,7 @@ label.field{display:block;margin:11px 0 0;font-size:12.5px;color:var(--muted)}
 .zoomHead{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 18px;border-bottom:1px solid var(--line);position:sticky;top:0;background:#fff;z-index:1}
 .zoomHead b{font-size:15px}.zoomHint{margin-left:auto;color:var(--muted);font-size:12px}.zoomBody{padding:20px;background:#eef0eb;min-width:max-content}
 .zoomBody .stage{width:max-content;min-width:100%;overflow:visible}.zoomBody .stageCanvas{zoom:1}
-.zoomPiece{background:#eef0eb;padding:24px;display:flex;align-items:center;justify-content:center;min-height:calc(100vh - 180px);overflow:auto;cursor:grab}.zoomPiece:active{cursor:grabbing}.zoomPiece img{display:block;max-width:none;max-height:none;object-fit:contain;border:1px solid var(--line);box-shadow:0 6px 22px rgba(20,25,40,.16);transform-origin:center center}
+.zoomPiece{background:#eef0eb;padding:0;display:flex;align-items:center;justify-content:center;height:calc(100vh - 168px);width:100%;overflow:hidden;cursor:grab;user-select:none;touch-action:none}.zoomPiece.dragging,.zoomPiece:active{cursor:grabbing}.zoomPiece img{display:block;max-width:none;max-height:none;object-fit:contain;border:1px solid var(--line);box-shadow:0 6px 22px rgba(20,25,40,.16);transform-origin:center center;user-select:none;-webkit-user-drag:none;will-change:transform}
 .swrap.disc .piece{border-radius:50%}
 .swrap.disc .g.bleed,.swrap.disc .g.safe,.swrap.disc .g.holeg{border-radius:50%}
 .g{position:absolute;pointer-events:none;display:none}
@@ -564,23 +564,23 @@ body.mockup-mode .studio,body.embed.mockup-mode .studio{display:block;max-width:
           </div>
         </div>
       </section>
+      <section class="card" id="batchProductCard" hidden>
+        <div class="head"><h2>批量导出与商品图</h2></div>
+        <div class="body">
+          <div class="dlRow"><a id="batchProductDownload" class="btn" hidden>下载全部专辑文件 ZIP</a><button id="batchProductRefresh" class="plain" type="button">重新生成全部商品图</button><span id="batchProductStatus" class="muted" role="status"></span></div>
+          <p class="muted" style="margin-top:10px">封面总览每张最多排 8 张专辑，超出后自动分成多张。下载 ZIP 时会一并打包各专辑的商品图、素材和打印文件。</p>
+          <div id="batchComparison" hidden></div>
+          <div id="batchCoverOverview" hidden></div>
+          <div id="batchProducts"></div>
+        </div>
+      </section>
       <section class="card" id="batchAssetCard" hidden>
         <div class="head"><h2>原有素材与完整打印文件</h2></div>
         <div class="body">
           <label>专辑：<select class="batchMockupSelect" aria-label="选择素材与打印文件专辑"></select></label>
           <h3>打印文件</h3><div id="batchPrintFiles"></div>
           <h3>原有素材</h3><div id="batchRawAssets"></div>
-          <p class="cap">文件可单独打开查看，下载请使用全部专辑文件 ZIP。</p>
-        </div>
-      </section>
-      <section class="card" id="batchProductCard" hidden>
-        <div class="head"><h2>批量商品图</h2></div>
-        <div class="body">
-          <p class="muted">封面总览每张最多排 8 张专辑，超出后自动分成多张。下载 ZIP 时会一并打包各专辑的商品图、素材和打印文件。</p>
-          <div class="dlRow"><a id="batchProductDownload" class="btn" hidden>下载全部专辑文件 ZIP</a><button id="batchProductRefresh" class="plain" type="button">重新生成全部商品图</button><span id="batchProductStatus" class="muted" role="status"></span></div>
-          <div id="batchComparison" hidden></div>
-          <div id="batchCoverOverview" hidden></div>
-          <div id="batchProducts"></div>
+          <p class="cap">文件可单独打开查看，打包下载请点击顶部「下载全部专辑文件 ZIP」。</p>
         </div>
       </section>
       <section class="card" id="batchRes" hidden>
@@ -963,7 +963,7 @@ $('#tracks').addEventListener('keydown',e=>{
 function showMod(name){
   document.querySelectorAll('.mods button').forEach(b=>b.classList.toggle('on', b.dataset.mod===name));
   ['design','print','export','mockup'].forEach(m=>{ $('#mod-'+m).hidden = (m!==name); });
-  document.body.classList.toggle('mockup-mode',name==='mockup');document.body.classList.toggle('batch-design',name==='design'&&q.get('batch')==='1');
+  document.body.classList.toggle('mockup-mode',name==='mockup');document.body.classList.toggle('hide-insp',name!=='design');document.body.classList.toggle('batch-design',name==='design'&&q.get('batch')==='1');
   const ribbon=$('#editorRibbon');if(ribbon)ribbon.hidden=(name!=='design');
   if(name==='export')queueMockupPreparation(0);
   if(name==='export'&&LAST?.batchKey&&batchProductsDirty){batchProductsDirty=false;setTimeout(generateAllBatchProducts,600)}
@@ -1157,20 +1157,61 @@ document.querySelectorAll('[data-canvas-part]').forEach(button=>button.onclick=(
 let zoomTicket=0;
 function mountZoomImage(part,src,name){
   const body=$('#zoomBody');
-  body.innerHTML='<div class="zoomPiece"><img src="'+esc(src)+'" alt="'+esc(name)+'"></div>';
+  body.style.padding='0';
+  body.style.minWidth='0';
+  body.innerHTML='<div class="zoomPiece"><img draggable="false" src="'+esc(src)+'" alt="'+esc(name)+'"></div>';
   const piece=body.querySelector('.zoomPiece'),img=piece.querySelector('img');
   img.onload=()=>{
     const maxW=Math.max(280,Math.min(window.innerWidth-150,part==='disc'?560:1080));
     const maxH=Math.max(240,window.innerHeight-210);
     const base=Math.max(120,Math.min(maxW,img.naturalWidth,maxH*(img.naturalWidth/img.naturalHeight)));
-    let scale=1;
-    const apply=()=>{img.style.width=Math.round(base*scale)+'px';piece.title='缩放 '+Math.round(scale*100)+'%'};
+    img.style.width=Math.round(base)+'px';
+    let scale=1,tx=0,ty=0;
+    const apply=()=>{
+      img.style.transform='translate3d('+Math.round(tx)+'px,'+Math.round(ty)+'px,0) scale('+scale.toFixed(4)+')';
+      piece.title='缩放 '+Math.round(scale*100)+'% · 按住左键或滚轮中键拖动 · 双击复位';
+    };
     apply();
-    piece.onwheel=e=>{e.preventDefault();scale=Math.max(.5,Math.min(3.5,scale*(e.deltaY<0?1.16:.86)));apply();};
-    let dragging=false,lastX=0,lastY=0;
-    piece.onpointerdown=e=>{dragging=true;lastX=e.clientX;lastY=e.clientY;piece.setPointerCapture(e.pointerId)};
-    piece.onpointermove=e=>{if(!dragging)return;piece.scrollLeft-=e.clientX-lastX;piece.scrollTop-=e.clientY-lastY;lastX=e.clientX;lastY=e.clientY};
-    piece.onpointerup=()=>{dragging=false};
+    piece.onwheel=e=>{
+      e.preventDefault();
+      const next=Math.max(.5,Math.min(5,scale*(e.deltaY<0?1.16:.86)));
+      const rect=piece.getBoundingClientRect();
+      const cx=e.clientX-(rect.left+rect.width/2);
+      const cy=e.clientY-(rect.top+rect.height/2);
+      const ratio=next/scale;
+      tx=cx-(cx-tx)*ratio;
+      ty=cy-(cy-ty)*ratio;
+      scale=next;
+      apply();
+    };
+    piece.ondblclick=()=>{scale=1;tx=0;ty=0;apply();};
+    // 拦截浏览器中键按下自动滚屏（autoscroll），让按住滚轮可以丝滑拖动
+    piece.onmousedown=e=>{if(e.button===1)e.preventDefault();};
+    piece.onauxclick=e=>{if(e.button===1)e.preventDefault();};
+    let dragging=false,lastX=0,lastY=0,activePtr=null;
+    piece.onpointerdown=e=>{
+      if(e.button!==0&&e.button!==1)return;
+      e.preventDefault();
+      dragging=true;activePtr=e.pointerId;lastX=e.clientX;lastY=e.clientY;
+      piece.classList.add('dragging');
+      try{piece.setPointerCapture(e.pointerId);}catch(_){}
+    };
+    piece.onpointermove=e=>{
+      if(!dragging||(activePtr!==null&&e.pointerId!==activePtr))return;
+      tx+=e.clientX-lastX;
+      ty+=e.clientY-lastY;
+      lastX=e.clientX;lastY=e.clientY;
+      apply();
+    };
+    const endDrag=e=>{
+      if(!dragging)return;
+      dragging=false;activePtr=null;
+      piece.classList.remove('dragging');
+      if(e&&e.pointerId!==undefined){try{piece.releasePointerCapture(e.pointerId);}catch(_){}}
+    };
+    piece.onpointerup=endDrag;
+    piece.onpointercancel=endDrag;
+    piece.onlostpointercapture=endDrag;
   };
 }
 async function openPreviewZoom(part){
@@ -1189,7 +1230,7 @@ async function openPreviewZoom(part){
     if(ticket===zoomTicket&&!modal.hidden)mountZoomImage(part,d.parts[files[part]]+'&zoom='+Date.now(),name);
   }catch(e){if(ticket===zoomTicket&&!modal.hidden)mountZoomImage(part,img.src,name);}
 }
-function closePreviewZoom(){$('#previewModal').hidden=true;$('#zoomBody').innerHTML=''}
+function closePreviewZoom(){$('#previewModal').hidden=true;const b=$('#zoomBody');b.innerHTML='';b.style.padding='';b.style.minWidth='';}
 $('#btnZoomPreview').onclick=()=>openPreviewZoom();
 $('#btnCloseZoom').onclick=closePreviewZoom;
 $('#previewModal').onclick=e=>{if(e.target===$('#previewModal'))closePreviewZoom()};

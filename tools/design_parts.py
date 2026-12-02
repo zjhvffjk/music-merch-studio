@@ -1675,20 +1675,29 @@ def _design_disc2_impl(cover, d_px, hole_px, D, album="", artist="", company="",
     preset = _copy_preset(copy_settings)
     dtext = ImageDraw.Draw(out)
     if preset == "editorial":
-        title_x, title_y, title_w, title_align = int(d_px * 0.655), int(d_px * 0.405), int(d_px * 0.285), "left"
-        tag_x, tag_y, tag_w, tag_align = int(d_px * 0.645), int(d_px * 0.715), int(d_px * 0.270), "left"
+        # 标题与英文文案严格收在圆盘 3mm 安全区内（右沿 ≤ 0.88），避免贴近圆弧边缘被裁
+        title_x, title_y, title_w, title_align = int(d_px * 0.625), int(d_px * 0.405), int(d_px * 0.255), "left"
+        tag_x, tag_y, tag_w, tag_align = int(d_px * 0.615), int(d_px * 0.705), int(d_px * 0.235), "left"
         artist_gap = 1.38
         tag = _copy_text(copy_settings)[2] or _copy_text(copy_settings)[1]
     else:
-        title_x, title_y, title_w, title_align = int(d_px * 0.135), int(d_px * 0.395), int(d_px * 0.285), "left"
+        title_x, title_y, title_w, title_align = int(d_px * 0.140), int(d_px * 0.395), int(d_px * 0.255), "left"
         # B 的窄英文列靠左但上移，保证每一行都留在圆盘安全区内。
-        tag_x, tag_y, tag_w, tag_align = int(d_px * 0.100), int(d_px * 0.600), int(d_px * 0.205), "left"
+        tag_x, tag_y, tag_w, tag_align = int(d_px * 0.120), int(d_px * 0.600), int(d_px * 0.205), "left"
         artist_gap = 1.38
         tag = _copy_text(copy_settings)[1] or _copy_text(copy_settings)[2]
 
-    # 自行上传的盘面深浅不可预判：固定深墨会印成“看不见的字”，
-    # 所以上传模式下按盘面主色自动选墨；程序衍生件沿用原固定墨色不变。
-    ink = ink_on(palette(out.convert("RGB"), 3)[0]) if base_image is not None else (36, 33, 30)
+    # 按文字落点区域的实际明暗自动选墨（避免深色封面强压黑字看不清），
+    # 若用户手动指定 ink_override 则始终以手动颜色为准。
+    sx0 = max(0, min(out.width - 1, title_x))
+    sy0 = max(0, min(out.height - 1, title_y))
+    sx1 = max(sx0 + 1, min(out.width, title_x + title_w))
+    sy1 = max(sy0 + 1, min(out.height, title_y + max(8, int(d_px * 0.18))))
+    sample_rgb = out.convert("RGB").crop((sx0, sy0, sx1, sy1)).resize((16, 16), Image.BILINEAR)
+    pxs = sample_rgb.tobytes()
+    n_px = max(1, len(pxs) // 3)
+    avg_luma = sum(0.299 * pxs[i] + 0.587 * pxs[i + 1] + 0.114 * pxs[i + 2] for i in range(0, len(pxs), 3)) / n_px
+    ink = (248, 248, 246) if avg_luma < 140 else (36, 33, 30)
     if ink_override:          # 用户手选墨色优先于自动判深浅（同样作用于 CD 标识）
         ink = ink_override
     # serif -> 专辑标题选择；artist -> 歌手名字体选择；editorial -> 英文文案选择。

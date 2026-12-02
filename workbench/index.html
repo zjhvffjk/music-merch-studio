@@ -1751,9 +1751,294 @@ function renderArtistResultStage(data){
     LAST_SONG_INDEX=i;
     hideAppBack();
     pushAppRoute('song',{data,index:i});
-    box.innerHTML=`<section class="song-maker-page"><button type="button" class="song-maker-back">← 返回歌曲列表</button><div class="song-maker-hero"><div class="song-maker-cover"><span>♪</span><img src="${esc(asset(track.pic||''))}" alt="" onerror="this.style.display='none'"></div><div><span>SONG / PRODUCT MAKER</span><h2>制作《${esc(track.name||'未命名歌曲')}》</h2><p>${esc(track.artist||artist.name||'')}　·　${esc(track.album||'单曲')}　·　${esc(track.dur||'')}</p><button type="button" class="song-maker-replace">更换封面</button></div></div><div class="song-maker-choice-head"><div><i>选择商品</i><h3>先决定，要把这首歌做成什么</h3></div><p>当前歌曲封面会自动带入已选商品；以后新增 NFC 小卡等品类也会在这里出现。</p></div><div class="song-maker-products"><button type="button" class="song-maker-product" data-output="keychain"><i>01 / OUTPUT</i><b>钥匙扣商品图</b><small>主图 · 实物合成</small></button><button type="button" class="song-maker-product" data-output="shop"><i>02 / OUTPUT</i><b>电商白底图</b><small>白底 · 透明底 · 拼版</small></button><button type="button" class="song-maker-product" data-output="vinyl"><i>03 / OUTPUT</i><b>黑胶播放界面</b><small>竖图 · 唱片 · 控制区</small></button><button type="button" class="song-maker-product song-maker-product--soon" disabled><i>04 / NEXT</i><b>NFC 音乐小卡</b><small>封面 · 链接 · 收藏卡</small></button></div><details class="song-maker-details"><summary>制作细节参数</summary><div class="song-maker-detail-grid"><label><span>播放模式</span><select data-detail="playbackMode">${[['loop','列表循环'],['single','单曲循环'],['random','随机播放']].map(([v,t])=>`<option value="${v}" ${$('#p_playbackMode').value===v?'selected':''}>${t}</option>`).join('')}</select></label><label><span>播放列表标题</span><input data-detail="playlist" value="${esc($('#p_playlist').value)}"></label><label><span>热度 / 评论文案</span><div style="display:flex;gap:6px"><input data-detail="likes" value="${esc($('#p_likes').value)}"><input data-detail="comments" value="${esc($('#p_comments').value)}"></div></label><label><span>在线人数文案</span><input data-detail="listeners" value="${esc($('#p_listeners').value)}"></label><label><span>主图尺寸 / DPI</span><div style="display:flex;gap:6px"><input type="number" data-detail="width" value="${esc($('#p_width').value)}"><input type="number" data-detail="dpi" value="${esc($('#p_dpi').value)}"></div></label><label><span>白底商品图画布</span><div class="detail-chips">${SHOP_PRESETS.map(p=>`<button type="button" data-detail-canvas="${esc(p.key)}">${esc(p.tag||p.label||p.key)}</button>`).join('')}</div></label><label><span>白底商品图底色</span><div class="detail-chips"><button type="button" data-detail-bg="white">白底</button><button type="button" data-detail-bg="transparent">透明</button><button type="button" data-detail-bg="both">两种</button></div></label><label><span>黑胶播放图宽度</span><div class="detail-chips"><button type="button" data-detail-vinyl="900">900</button><button type="button" data-detail-vinyl="1200">1200</button><button type="button" data-detail-vinyl="1500">1500</button></div></label><label><span>显示与封面规则</span><div class="detail-switch">VIP 标签<input type="checkbox" data-detail-check="vip" ${$('#p_vip').checked?'checked':''}></div><div class="detail-switch">歌手关注按钮<input type="checkbox" data-detail-check="follow" ${$('#p_follow').checked?'checked':''}></div><div class="detail-switch">无封面自动补位<input type="checkbox" data-detail-check="ph" ${$('#p_ph').checked?'checked':''}></div></label><label><span>印刷与商品图附加输出</span><div class="detail-switch">额外输出商品拼版总览<input type="checkbox" data-detail-check="shopGrid" ${$('#p_shopGrid').checked?'checked':''}></div><div class="detail-switch">播放界面 A4 印刷拼版<input type="checkbox" data-detail-check="playerPrint" ${$('#p_playerPrint').checked?'checked':''}></div><select data-detail="playerPrintLayout"><option value="landscape32" ${$('#p_playerPrintLayout').value==='landscape32'?'selected':''}>横向高密 · 32 张</option><option value="portrait30" ${$('#p_playerPrintLayout').value==='portrait30'?'selected':''}>竖向直排 · 30 张</option><option value="landscape21" ${$('#p_playerPrintLayout').value==='landscape21'?'selected':''}>横向留缝 · 21 张</option></select></label></div></details><div class="song-maker-footer"><span class="song-maker-status">正在匹配当前歌曲封面…</span><button type="button" class="song-maker-cancel">取消</button><button type="button" class="song-maker-start primary" disabled>开始制作 →</button></div></section>`;
+    const initPic=esc(asset(track.pic||''));
+    const initName=esc(track.name||'未命名歌曲');
+    const initArtist=esc(track.artist||artist.name||'');
+    const initAlbum=esc(track.album||'单曲');
+    const hasDelivery=Boolean(LAST_PAINT && LAST_PAINT.mode==='song');
+    box.innerHTML=`<section class="song-maker-page sm-workbench">
+      <header class="sm-topbar">
+        <div class="sm-tabs" role="tablist" aria-label="歌曲制作阶段">
+          <button type="button" class="on" data-smod="design">设计</button>
+          <button type="button" data-smod="print" ${hasDelivery?'':'disabled'}>打印制作</button>
+          <button type="button" data-smod="export" ${hasDelivery?'':'disabled'}>导出</button>
+        </div>
+        <div class="sm-topbar-meta"><b>《${initName}》</b><span>${initArtist}</span></div>
+        <div class="sm-topbar-ops">
+          <button type="button" class="song-maker-start primary sm-primary-btn" disabled>开始制作</button>
+          <button type="button" class="song-maker-back sm-back-btn">← 返回歌曲列表</button>
+        </div>
+      </header>
+      <div class="sm-body">
+        <aside class="sm-left">
+          <div class="song-maker-hero sm-cover-card">
+            <div class="song-maker-cover"><span>♪</span><img src="${initPic}" alt="" onerror="this.style.display='none'"></div>
+            <div class="sm-cover-meta">
+              <h2 title="${initName}">${initName}</h2>
+              <p>${initArtist} · ${initAlbum}</p>
+              <div class="sm-cover-btns"><button type="button" class="song-maker-replace">更换封面</button></div>
+            </div>
+          </div>
+          <div class="sm-sec-label">输出品类</div>
+          <div class="song-maker-products sm-output-list">
+            <button type="button" class="song-maker-product sm-out-item" data-output="keychain">
+              <span class="sm-dot"></span><div><b>钥匙扣商品图</b><small>实物挂件 · 主图合成</small></div>
+            </button>
+            <button type="button" class="song-maker-product sm-out-item" data-output="shop">
+              <span class="sm-dot"></span><div><b>电商白底图</b><small>白底 · 透明底 · 拼版</small></div>
+            </button>
+            <button type="button" class="song-maker-product sm-out-item" data-output="vinyl">
+              <span class="sm-dot"></span><div><b>黑胶播放界面</b><small>竖图 · 唱片 · 控制区</small></div>
+            </button>
+          </div>
+          <div class="sm-left-foot">
+            <span class="song-maker-status">已匹配封面 · 就绪</span>
+          </div>
+        </aside>
+
+        <main class="sm-stage">
+          <div class="sm-stage-head">
+            <span class="sm-stage-title" data-sm-stage-title>钥匙扣实物预览</span>
+            <span class="sm-stage-hint">滚轮缩放 · 按住滚轮拖动 · 双击复位</span>
+          </div>
+          <div class="sm-stage-canvas" data-sm-canvas>
+            <div class="sm-preview-rig" data-sm-rig></div>
+          </div>
+          <div class="sm-stage-foot">
+            <div class="sm-foot-bar">
+              <span class="sm-foot-spacer"></span>
+              <div class="sm-zoom-pill">
+                <button type="button" data-sm-zoom="-" aria-label="缩小">−</button>
+                <button type="button" class="sm-zoom-val-btn" data-sm-zoom="reset" title="点击复位 100%" data-sm-zoom-val>100%</button>
+                <button type="button" data-sm-zoom="+" aria-label="放大">+</button>
+              </div>
+              <button type="button" class="sm-shell-link" data-sm-shell="1">查看空壳</button>
+            </div>
+            <div class="sm-view-strip" role="tablist" aria-label="钥匙扣款式预览">
+              <button type="button" class="on" data-sm-shell-view="classic">
+                <img src="/keychain-overlay/keychain_overlay.png" alt="长条透明款"><span>长条透明款</span>
+              </button>
+              <button type="button" data-sm-shell-view="square_ring">
+                <img src="/keychain-overlay/clear_square_ring_overlay.png" alt="透明方形圆环款"><span>透明方形圆环款</span>
+              </button>
+            </div>
+          </div>
+        </main>
+
+        <aside class="sm-right">
+          <div class="sm-right-tabs" role="tablist">
+            <button type="button" class="on" data-sm-rtab="style">外观与文案</button>
+            <button type="button" data-sm-rtab="spec">规格与印刷</button>
+          </div>
+          <div class="sm-right-scroll">
+            <div class="sm-rtab-pane" data-sm-rp="style">
+              <div class="sm-prop-group" data-sm-style-host></div>
+              <div class="sm-prop-group">
+                <label class="sm-prop-lbl">播放模式</label>
+                <select class="sm-input" data-detail="playbackMode">${[['loop','列表循环'],['single','单曲循环'],['random','随机播放']].map(([v,t])=>`<option value="${v}" ${$('#p_playbackMode').value===v?'selected':''}>${t}</option>`).join('')}</select>
+              </div>
+              <div class="sm-prop-group">
+                <label class="sm-prop-lbl">热度 / 评论文案</label>
+                <div class="sm-row-2"><input class="sm-input" data-detail="likes" value="${esc($('#p_likes').value)}"><input class="sm-input" data-detail="comments" value="${esc($('#p_comments').value)}"></div>
+              </div>
+              <div class="sm-prop-group">
+                <label class="sm-prop-lbl">在线人数文案</label>
+                <input class="sm-input" data-detail="listeners" value="${esc($('#p_listeners').value)}">
+              </div>
+              <div class="sm-prop-group">
+                <label class="sm-prop-lbl">播放列表标题</label>
+                <input class="sm-input" data-detail="playlist" value="${esc($('#p_playlist').value)}">
+              </div>
+            </div>
+
+            <div class="sm-rtab-pane" data-sm-rp="spec" hidden>
+              <div class="sm-prop-group">
+                <label class="sm-prop-lbl">白底商品图画布</label>
+                <div class="detail-chips">${SHOP_PRESETS.map(p=>`<button type="button" data-detail-canvas="${esc(p.key)}">${esc(p.tag||p.label||p.key)}</button>`).join('')}</div>
+              </div>
+              <div class="sm-prop-group">
+                <label class="sm-prop-lbl">白底商品图底色</label>
+                <div class="detail-chips"><button type="button" data-detail-bg="white">白底</button><button type="button" data-detail-bg="transparent">透明</button><button type="button" data-detail-bg="both">两种</button></div>
+              </div>
+              <div class="sm-prop-group">
+                <label class="sm-prop-lbl">黑胶播放图宽度</label>
+                <div class="detail-chips"><button type="button" data-detail-vinyl="900">900</button><button type="button" data-detail-vinyl="1200">1200</button><button type="button" data-detail-vinyl="1500">1500</button></div>
+              </div>
+              <div class="sm-prop-group">
+                <label class="sm-prop-lbl">主图尺寸 / DPI</label>
+                <div class="sm-row-2"><input class="sm-input" type="number" data-detail="width" value="${esc($('#p_width').value)}"><input class="sm-input" type="number" data-detail="dpi" value="${esc($('#p_dpi').value)}"></div>
+              </div>
+              <div class="sm-prop-group sm-switches">
+                <div class="detail-switch">VIP 标签<input type="checkbox" data-detail-check="vip" ${$('#p_vip').checked?'checked':''}></div>
+                <div class="detail-switch">歌手关注按钮<input type="checkbox" data-detail-check="follow" ${$('#p_follow').checked?'checked':''}></div>
+                <div class="detail-switch">无封面自动补位<input type="checkbox" data-detail-check="ph" ${$('#p_ph').checked?'checked':''}></div>
+                <div class="detail-switch">商品拼版总览<input type="checkbox" data-detail-check="shopGrid" ${$('#p_shopGrid').checked?'checked':''}></div>
+                <div class="detail-switch">A4 印刷拼版<input type="checkbox" data-detail-check="playerPrint" ${$('#p_playerPrint').checked?'checked':''}></div>
+              </div>
+              <div class="sm-prop-group">
+                <label class="sm-prop-lbl">A4 拼版规格</label>
+                <select class="sm-input" data-detail="playerPrintLayout"><option value="landscape32" ${$('#p_playerPrintLayout').value==='landscape32'?'selected':''}>横向高密 · 32 张</option><option value="portrait30" ${$('#p_playerPrintLayout').value==='portrait30'?'selected':''}>竖向直排 · 30 张</option><option value="landscape21" ${$('#p_playerPrintLayout').value==='landscape21'?'selected':''}>横向留缝 · 21 张</option></select>
+              </div>
+            </div>
+            <details class="song-maker-details" hidden></details>
+          </div>
+        </aside>
+      </div>
+    </section>`;
     const page=box.querySelector('.song-maker-page'), status=page.querySelector('.song-maker-status'), start=page.querySelector('.song-maker-start');
     mountShopStyleDetail(page);
+    const styleChoice=page.querySelector('.song-maker-style-choice');
+    const styleHost=page.querySelector('[data-sm-style-host]');
+    if(styleChoice && styleHost) styleHost.appendChild(styleChoice);
+    page.querySelectorAll('[data-smod]').forEach(btn=>btn.onclick=()=>{
+      const m=btn.dataset.smod;
+      if(m==='design'||!LAST_PAINT||LAST_PAINT.mode!=='song') return;
+      SINGLE_DELIVERY_STAGE=m;
+      $('#albStage').style.display='none';
+      $('#content').style.display='';
+      paint(LAST_PAINT);
+    });
+    // 中央实时实物预览舞台逻辑（对齐专辑九视图：单款清晰居中 + 底部真实壳体缩略切换 + 查看空壳 + 缩放拖动）
+    let smActiveStyle = (SHOP_STYLE_KEYS[0] || 'classic');
+    let smShellOnly=false, smScale=1, smTx=0, smTy=0;
+    const smRig=page.querySelector('[data-sm-rig]');
+    const smCanvas=page.querySelector('[data-sm-canvas]');
+    const smTitle=page.querySelector('[data-sm-stage-title]');
+    const smZoomVal=page.querySelector('[data-sm-zoom-val]');
+    const smShellBtn=page.querySelector('[data-sm-shell]');
+    const syncShellStrip=()=>{
+      page.querySelectorAll('[data-sm-shell-view]').forEach(b=>b.classList.toggle('on', b.dataset.smShellView===smActiveStyle));
+    };
+    const applySmTransform=()=>{
+      if(smRig) smRig.style.transform=`translate3d(${Math.round(smTx)}px,${Math.round(smTy)}px,0)`;
+      if(smRig){
+        const targetH = Math.round(420 * smScale);
+        smRig.querySelectorAll('.sm-real-preview-img').forEach(im=>{
+          im.style.height = targetH + 'px';
+          im.style.maxHeight = 'none';
+          im.style.maxWidth = 'none';
+        });
+      }
+      if(smZoomVal) smZoomVal.textContent=Math.round(smScale*100)+'%';
+    };
+    let liveSeq=0, liveTimer=0, liveAbort=null;
+    const renderLiveStage=(immediate=false)=>{
+      if(!smRig) return;
+      syncShellStrip();
+      const styleLabel = smActiveStyle === 'square_ring' ? '透明方形圆环款' : '长条透明款';
+      if(smShellBtn){
+        smShellBtn.classList.toggle('on', smShellOnly);
+        smShellBtn.textContent = smShellOnly ? '查看成品' : '查看空壳';
+      }
+      if(smShellOnly){
+        clearTimeout(liveTimer);
+        if(liveAbort) liveAbort.abort();
+        if(smTitle) smTitle.textContent=styleLabel + '（空壳）';
+        const url = smActiveStyle === 'square_ring' ? '/keychain-overlay/clear_square_ring_overlay.png' : '/keychain-overlay/keychain_overlay.png';
+        smRig.innerHTML=`<div class="sm-real-pair is-single"><figure class="sm-real-item"><img class="sm-real-preview-img" src="${url}" alt="${styleLabel}" draggable="false"></figure></div>`;
+        applySmTransform();
+        return;
+      }
+      if(smTitle) smTitle.textContent=styleLabel + '（实物预览）';
+      clearTimeout(liveTimer);
+      const runFetch=async()=>{
+        const seq=++liveSeq;
+        if(liveAbort) liveAbort.abort();
+        liveAbort=new AbortController();
+        const skinId=(window.StudioMenu && typeof window.StudioMenu.getSelectionId==='function' ? window.StudioMenu.getSelectionId() : '') || '';
+        if(!smRig.querySelector('.sm-real-preview-img')){
+          smRig.innerHTML='<div class="sm-live-loading"><div class="sm-spinner"></div><span>正在实时渲染…</span></div>';
+        }else{
+          smRig.classList.add('is-updating');
+        }
+        try{
+          const r=await fetch('/api/song/preview',{
+            method:'POST',
+            headers:{'Content-Type':'application/json'},
+            signal:liveAbort.signal,
+            body:JSON.stringify({
+              view:'keychain',
+              name:track.name||'',
+              artist:track.artist||artist.name||'',
+              dur:track.dur||'',
+              pic:track.pic||'',
+              coverUpload:customCover?customCover.upload:'',
+              playbackMode:$('#p_playbackMode').value||'loop',
+              playlist:$('#p_playlist').value||'',
+              likes:$('#p_likes').value||'999+',
+              comments:$('#p_comments').value||'auto',
+              listeners:$('#p_listeners').value||'999+人',
+              vip:$('#p_vip').checked,
+              follow:$('#p_follow').checked,
+              playerSkinId:skinId,
+              shopStyles:[smActiveStyle],
+              shopBg:SHOP_BG,
+              shopCanvas:SHOP_CV,
+            }),
+          });
+          const d=await r.json();
+          if(seq!==liveSeq) return;
+          smRig.classList.remove('is-updating');
+          if(!r.ok || !d.ok || !d.items || !d.items.length) throw new Error(d.error||'预览渲染失败');
+          const it=d.items[0];
+          smRig.innerHTML=`<div class="sm-real-pair is-single"><figure class="sm-real-item"><img class="sm-real-preview-img" src="${it.url}" alt="${esc(it.label||'')}" draggable="false"></figure></div>`;
+          applySmTransform();
+        }catch(err){
+          if(seq!==liveSeq || (err&&err.name==='AbortError')) return;
+          smRig.classList.remove('is-updating');
+          smRig.innerHTML=`<div class="sm-live-err">${esc(err.message||'实时预览暂不可用')}</div>`;
+        }
+      };
+      liveTimer=setTimeout(runFetch, immediate?10:280);
+    };
+    if(smShellBtn) smShellBtn.onclick=()=>{
+      smShellOnly=!smShellOnly;
+      renderLiveStage(true);
+    };
+    page.querySelectorAll('[data-sm-shell-view]').forEach(b=>b.onclick=()=>{
+      smActiveStyle=b.dataset.smShellView;
+      if(!SHOP_STYLE_KEYS.includes(smActiveStyle)){
+        SHOP_STYLE_KEYS=[smActiveStyle];
+        renderShopStyleChips();
+      }
+      smScale=1; smTx=0; smTy=0;
+      renderLiveStage(true);
+    });
+    page.querySelectorAll('[data-sm-zoom]').forEach(b=>b.onclick=()=>{
+      const act=b.dataset.smZoom;
+      if(act==='reset'){smScale=1;smTx=0;smTy=0;}
+      else smScale=Math.max(0.5,Math.min(3,smScale*(act==='+'?1.15:0.87)));
+      applySmTransform();
+    });
+    if(smCanvas){
+      smCanvas.addEventListener('wheel',e=>{
+        e.preventDefault();
+        smScale=Math.max(0.5,Math.min(3.5,smScale*(e.deltaY<0?1.14:0.88)));
+        applySmTransform();
+      },{passive:false});
+      smCanvas.addEventListener('mousedown',e=>{if(e.button===1)e.preventDefault();});
+      smCanvas.addEventListener('auxclick',e=>{if(e.button===1)e.preventDefault();});
+      smCanvas.addEventListener('dblclick',()=>{smScale=1;smTx=0;smTy=0;applySmTransform();});
+      let sDrag=false,sx=0,sy=0,sPtr=null;
+      smCanvas.addEventListener('pointerdown',e=>{
+        if(e.button!==0&&e.button!==1)return;
+        e.preventDefault(); sDrag=true; sPtr=e.pointerId; sx=e.clientX; sy=e.clientY;
+        smCanvas.classList.add('dragging');
+        try{smCanvas.setPointerCapture(e.pointerId);}catch(_){}
+      });
+      smCanvas.addEventListener('pointermove',e=>{
+        if(!sDrag||(sPtr!==null&&e.pointerId!==sPtr))return;
+        smTx+=e.clientX-sx; smTy+=e.clientY-sy; sx=e.clientX; sy=e.clientY;
+        applySmTransform();
+      });
+      const endSm=e=>{
+        if(!sDrag)return; sDrag=false; sPtr=null; smCanvas.classList.remove('dragging');
+        if(e&&e.pointerId!==undefined){try{smCanvas.releasePointerCapture(e.pointerId);}catch(_){}}
+      };
+      smCanvas.addEventListener('pointerup',endSm);
+      smCanvas.addEventListener('pointercancel',endSm);
+      smCanvas.addEventListener('lostpointercapture',endSm);
+    }
     const coverKey=(track.artist||artist.name||'')+'::'+(track.name||'');
     let customCover=CUSTOM_COVERS.get(coverKey)||null;
     if(customCover) page.querySelector('.song-maker-hero img').src=customCover.url;
@@ -1761,33 +2046,49 @@ function renderArtistResultStage(data){
     if(replaceCover) replaceCover.onclick=()=>replaceCurrentCover(info=>{
       customCover=info; CUSTOM_COVERS.set(coverKey,info);
       page.querySelector('.song-maker-hero img').src=info.url;
-      status.textContent='已使用自定义封面 · 商品设置保持不变';
+      status.textContent='已使用自定义封面 · 参数保持不变';
+      renderLiveStage();
     });
     const selected={keychain:true,shop:true,vinyl:true};
     const sync=()=>page.querySelectorAll('.song-maker-product').forEach(b=>b.classList.toggle('is-on',!!selected[b.dataset.output]));
     page.querySelectorAll('.song-maker-product').forEach(b=>b.onclick=()=>{selected[b.dataset.output]=!selected[b.dataset.output];sync();});
     page.querySelector('.song-maker-back').onclick=returnArtistList;
-    page.querySelector('.song-maker-cancel').onclick=returnArtistList; sync();
-    // 当前单曲的细节编辑同步至既有参数模型，后端收参和生成逻辑无需复制。
+    const cancelBtn=page.querySelector('.song-maker-cancel');
+    if(cancelBtn) cancelBtn.onclick=returnArtistList;
+    page.querySelectorAll('[data-sm-rtab]').forEach(btn=>btn.onclick=()=>{
+      const k=btn.dataset.smRtab;
+      page.querySelectorAll('[data-sm-rtab]').forEach(x=>x.classList.toggle('on',x===btn));
+      page.querySelectorAll('[data-sm-rp]').forEach(p=>p.hidden=(p.dataset.smRp!==k));
+    });
+    sync();
+    // 当前单曲的细节编辑同步至既有参数模型，同时即时刷新中央画布预览。
     page.querySelectorAll('[data-detail]').forEach(el=>{
-      const syncDetail=()=>{const target=$('#p_'+el.dataset.detail); if(target) target.value=el.value;};
+      const syncDetail=()=>{const target=$('#p_'+el.dataset.detail); if(target) target.value=el.value; renderLiveStage();};
       el.addEventListener('input',syncDetail); el.addEventListener('change',syncDetail);
     });
     page.querySelectorAll('[data-detail-check]').forEach(el=>el.addEventListener('change',()=>{
       const target=$('#p_'+el.dataset.detailCheck); if(target){target.checked=el.checked;target.dispatchEvent(new Event('change'));}
+      renderLiveStage();
     }));
     page.querySelectorAll('[data-detail-canvas]').forEach(el=>{
       el.classList.toggle('on',SHOP_CV.includes(el.dataset.detailCanvas));
-      el.onclick=()=>{const key=el.dataset.detailCanvas,at=SHOP_CV.indexOf(key);if(at>=0){if(SHOP_CV.length===1)return toast('至少保留一种商品图画布');SHOP_CV.splice(at,1)}else SHOP_CV.push(key);page.querySelectorAll('[data-detail-canvas]').forEach(x=>x.classList.toggle('on',SHOP_CV.includes(x.dataset.detailCanvas)));renderShopCanvasChips();};
+      el.onclick=()=>{const key=el.dataset.detailCanvas,at=SHOP_CV.indexOf(key);if(at>=0){if(SHOP_CV.length===1)return toast('至少保留一种商品图画布');SHOP_CV.splice(at,1)}else SHOP_CV.push(key);page.querySelectorAll('[data-detail-canvas]').forEach(x=>x.classList.toggle('on',SHOP_CV.includes(x.dataset.detailCanvas)));renderShopCanvasChips();renderLiveStage();};
     });
     page.querySelectorAll('[data-detail-bg]').forEach(el=>{
       el.classList.toggle('on',el.dataset.detailBg===SHOP_BG);
-      el.onclick=()=>{SHOP_BG=el.dataset.detailBg;page.querySelectorAll('[data-detail-bg]').forEach(x=>x.classList.toggle('on',x===el));$$('#shopBgChips button').forEach(x=>x.classList.toggle('on',x.dataset.v===SHOP_BG));};
+      el.onclick=()=>{SHOP_BG=el.dataset.detailBg;page.querySelectorAll('[data-detail-bg]').forEach(x=>x.classList.toggle('on',x===el));$$('#shopBgChips button').forEach(x=>x.classList.toggle('on',x.dataset.v===SHOP_BG));renderLiveStage();};
     });
     page.querySelectorAll('[data-detail-vinyl]').forEach(el=>{
       el.classList.toggle('on',Number(el.dataset.detailVinyl)===VINYL_W);
-      el.onclick=()=>{VINYL_W=Number(el.dataset.detailVinyl);page.querySelectorAll('[data-detail-vinyl]').forEach(x=>x.classList.toggle('on',x===el));bindVinylChips();};
+      el.onclick=()=>{VINYL_W=Number(el.dataset.detailVinyl);page.querySelectorAll('[data-detail-vinyl]').forEach(x=>x.classList.toggle('on',x===el));bindVinylChips();renderLiveStage();};
     });
+    page.querySelectorAll('[data-detail-shop-style]').forEach(el=>el.addEventListener('click',()=>setTimeout(()=>renderLiveStage(true),20)));
+    window.addEventListener('mms:shop-style-change', ()=>{
+      if(!document.body.contains(page)) return;
+      if(SHOP_STYLE_KEYS.length && !SHOP_STYLE_KEYS.includes(smActiveStyle)) smActiveStyle = SHOP_STYLE_KEYS[0];
+      renderLiveStage(true);
+    });
+    renderLiveStage(true);
     try{
       const found={...track,source:track.source||data.source||'163'};
       if(!found)throw new Error('没有找到可用封面');
@@ -2284,6 +2585,7 @@ function toggleShopStyle(style){
     SHOP_STYLE_KEYS.push(style);
   }
   renderShopStyleChips();
+  window.dispatchEvent(new CustomEvent('mms:shop-style-change'));
 }
 function mountShopStyleDetail(page){
   const shopButton = page && page.querySelector('[data-output="shop"]');
@@ -2305,12 +2607,12 @@ function mountShopStyleDetail(page){
 /* 后端探测完成后再初始化：预设清单来自 /api/ping，早于探测读会拿到空气。 */
 function initShopPresets(){
   const ps = (BACKEND.info && BACKEND.info.shopPresets) || [];
-  SHOP_PRESETS = ps.length ? ps : [{key:'long', label:'竖长', tag:'竖长'},
-                                   {key:'square', label:'方形', tag:'方形'}];
+  SHOP_PRESETS = ps.length ? ps : [{key:'square', label:'方形 1920×1920', tag:'方形'}];
   const ss = (BACKEND.info && BACKEND.info.shopStyles) || [];
   SHOP_STYLES = ss.length ? ss : [{key:'classic', label:'长条透明款', tag:'长条款'}];
   SHOP_STYLE_KEYS = SHOP_STYLE_KEYS.filter(key=>SHOP_STYLES.some(s=>s.key === key));
-  if(!SHOP_STYLE_KEYS.length) SHOP_STYLE_KEYS = SHOP_STYLES.map(s=>s.key);
+  // 默认只选第 1 款钥匙扣，需要同时做两款时可再点选开启
+  if(!SHOP_STYLE_KEYS.length && SHOP_STYLES.length) SHOP_STYLE_KEYS = [SHOP_STYLES[0].key];
   SHOP_KEYS  = SHOP_PRESETS.map(p=>p.key);
   SHOP_ORDER = SHOP_STYLES.flatMap(s=>SHOP_KEYS.flatMap(k=>[
     shopVariantKey(s.key, k, 'white'), shopVariantKey(s.key, k, 'transparent')
@@ -2323,9 +2625,10 @@ function initShopPresets(){
     SHOP_TAG[k] = ((s && s.label) || style) + ' · ' + ((p && p.label) || kind) + ' · ' +
                   (rest.slice(i+1) === 'white' ? '白底' : '透明');
   });
-  // 默认选前两个（竖长 + 方形），跟旧行为一致
-  if(!SHOP_CV.length) SHOP_CV = SHOP_KEYS.slice(0, Math.min(2, SHOP_KEYS.length));
+  // 默认只选第 1 个（方形 1920×1920）
+  if(!SHOP_CV.length && SHOP_KEYS.length) SHOP_CV = [SHOP_KEYS[0]];
   SHOP_CV = SHOP_CV.filter(k=> SHOP_KEYS.includes(k));
+  if(!SHOP_CV.length && SHOP_KEYS.length) SHOP_CV = [SHOP_KEYS[0]];
   renderShopCanvasChips();
   renderShopStyleChips();
 }
@@ -2920,11 +3223,13 @@ function albumItem(it){
       </div>`;
 }
 
-let SINGLE_DELIVERY_TAB = 'overview';
+let SINGLE_DELIVERY_TAB = 'print';
+let SINGLE_DELIVERY_STAGE = 'print'; // 'print' | 'export'（对齐专辑：制作完自动进「打印制作」，全部商品图与 ZIP 统一归口在「导出」）
 function singleDeliveryView(d){
   const item=(d.items||[])[0]||{};
-  const tabs=[];
-  if(d.overview) tabs.push({key:'overview',no:'01',label:'整组总览',sub:'全部成品概览',url:d.overview,title:'整组总览'});
+  const productTabs=[];
+  const printTabs=[];
+  if(d.overview) productTabs.push({key:'overview',label:'整组总览',sub:'全部成品概览',thumb:d.overview,url:d.overview,title:'整组总览'});
   const keychains=keychainEntries(item);
   if(keychains.length){
     const images=keychains.map(([style,url])=>{
@@ -2932,12 +3237,10 @@ function singleDeliveryView(d){
       const label=(spec&&spec.label)||style;
       return {url,label,title:(item.name||'')+' '+label+'钥匙扣商品图'};
     });
-    tabs.push({key:'keychain',no:String(tabs.length+1).padStart(2,'0'),label:'钥匙扣商品图',
-      sub:images.length+' 款实物合成主图',images});
+    productTabs.push({key:'keychain',label:'钥匙扣商品图',sub:images.length+' 款主图',thumb:images[0].url,images});
   }else if(d.keychainOverview){
-    tabs.push({key:'keychain',no:String(tabs.length+1).padStart(2,'0'),label:'钥匙扣商品图',sub:'实物合成主图',url:d.keychainOverview,title:(item.name||'')+' 钥匙扣商品图'});
+    productTabs.push({key:'keychain',label:'钥匙扣商品图',sub:'实物合成主图',thumb:d.keychainOverview,url:d.keychainOverview,title:(item.name||'')+' 钥匙扣商品图'});
   }
-  // 两款与多个画布都放进同一个电商图页面并排展示，避免用户误以为只生成了一种。
   const shopGrids = d.shopGrids || [];
   const shopUrls = item.shopUrls || {};
   const shopKeys = Object.keys(shopUrls).filter(key=>
@@ -2945,28 +3248,152 @@ function singleDeliveryView(d){
   const shopImages = shopKeys.length
     ? shopKeys.map(key=>({url:shopUrls[key],label:SHOP_TAG[key]||key,title:(item.name||'')+' '+(SHOP_TAG[key]||key)}))
     : shopGrids.map(shop=>({url:shop.url,label:shop.label||'商品图拼版',title:shop.label||'电商白底图'}));
-  if(shopImages.length) tabs.push({key:'shop',no:String(tabs.length+1).padStart(2,'0'),label:'电商白底图',
-    sub:shopImages.length+' 张成品',images:shopImages});
-  const vinylNo=String(tabs.length+1).padStart(2,'0');
-  if(item.vinylUrl || d.vinylOverview) tabs.push({key:'vinyl',no:vinylNo,label:'黑胶播放界面',sub:'竖图 · 播放卡',url:item.vinylUrl||d.vinylOverview,title:(item.name||'')+' 黑胶播放界面'});
-  const printNo=String(tabs.length+1).padStart(2,'0');
-  const print=(d.playerPrints||[])[0]; if(print) tabs.push({key:'print',no:printNo,label:'打印制作',sub:print.label||'A4 印刷拼版',url:print.url,pdf:print.pdfUrl,title:print.label||'播放界面 A4 印刷拼版',print:true});
+  if(shopImages.length) productTabs.push({key:'shop',label:'电商白底图',sub:shopImages.length+' 张成品',thumb:shopImages[0].url,images:shopImages});
+  if(item.vinylUrl || d.vinylOverview){
+    const vu=item.vinylUrl||d.vinylOverview;
+    productTabs.push({key:'vinyl',label:'黑胶播放界面',sub:'竖图 · 播放卡',thumb:vu,url:vu,title:(item.name||'')+' 黑胶播放界面'});
+  }
+  const print=(d.playerPrints||[])[0];
+  if(print) printTabs.push({key:'print',label:'播放界面 A4 拼版',sub:print.label||'A4 印刷拼版',thumb:print.url,url:print.url,pdf:print.pdfUrl,title:print.label||'播放界面 A4 印刷拼版',print:true});
   const foldPrints=d.playerFoldPrints||[];
   const foldProof=foldPrints.find(x=>x.kind==='proof')||foldPrints[0];
   const foldSheet=foldPrints.find(x=>x.kind==='sheet');
-  if(foldProof) tabs.push({key:'fold-proof',no:String(tabs.length+1).padStart(2,'0'),label:'对折卡版面总览',sub:'1:1 · 裁切 / 折线 / 校验尺',url:foldProof.url,pdf:foldProof.pdfUrl,title:foldProof.label||'对折卡 1:1 印刷版面总览',print:true});
-  if(foldSheet) tabs.push({key:'fold-sheet',no:String(tabs.length+1).padStart(2,'0'),label:'对折卡 A4 拼版',sub:'3 × 5 · 15 张',url:foldSheet.url,pdf:foldSheet.pdfUrl,title:foldSheet.label||'对折卡 A4 裁切拼版',print:true});
-  if(!tabs.length) return '';
-  if(!tabs.some(t=>t.key===SINGLE_DELIVERY_TAB)) SINGLE_DELIVERY_TAB=tabs[0].key;
-  const active=tabs.find(t=>t.key===SINGLE_DELIVERY_TAB)||tabs[0];
+  if(foldProof) printTabs.push({key:'fold-proof',label:'对折卡 1:1 总览',sub:'裁切 / 折线 / 校验尺',thumb:foldProof.url,url:foldProof.url,pdf:foldProof.pdfUrl,title:foldProof.label||'对折卡 1:1 印刷版面总览',print:true});
+  if(foldSheet) printTabs.push({key:'fold-sheet',label:'对折卡 A4 拼版',sub:'3 × 5 · 15 张',thumb:foldSheet.url,url:foldSheet.url,pdf:foldSheet.pdfUrl,title:foldSheet.label||'对折卡 A4 裁切拼版',print:true});
+
+  const allTabs=[...productTabs, ...printTabs];
+  if(d.status === 'running' || !allTabs.length){
+    const lastMsg = (d.log && d.log.length) ? (d.log[d.log.length-1].m || '正在合成商品图与打印拼版…') : '正在准备任务…';
+    const isErr = d.status === 'error';
+    return `<section class="single-delivery sm-workbench sm-workbench--delivery"><header class="sm-topbar"><div class="sm-tabs"><button type="button" data-smod="design">设计</button><button type="button" class="on" disabled>打印制作</button><button type="button" disabled>导出</button></div><div class="sm-topbar-meta"><b>${esc(d.title||'正在制作…')}</b><span>${isErr?'制作失败':'正在生成'}</span></div><div class="sm-topbar-ops"><button type="button" class="sm-back-btn" data-smod-back="1">← 返回歌曲列表</button></div></header><div class="sm-running-stage">${isErr?`<div class="sm-run-err"><b>任务失败</b><p>${esc(d.error||'未知错误')}</p><button type="button" class="sm-primary-btn" data-smod="design">返回修改设置</button></div>`:`<div class="sm-run-card"><div class="sm-spinner"></div><h3>正在生成商品图与印刷拼版…</h3><p>${esc(lastMsg)}</p></div>`}</div></section>`;
+  }
+  if(SINGLE_DELIVERY_STAGE !== 'print' && SINGLE_DELIVERY_STAGE !== 'export') SINGLE_DELIVERY_STAGE = printTabs.length ? 'print' : 'export';
+  if(SINGLE_DELIVERY_STAGE === 'print' && !printTabs.length) SINGLE_DELIVERY_STAGE = 'export';
+
+  const zipHref = JOB ? (`/api/zip?id=${encodeURIComponent(JOB)}&fmt=4k`) : '#';
+  const topbar=`<header class="sm-topbar">
+    <div class="sm-tabs" role="tablist">
+      <button type="button" data-smod="design">设计</button>
+      <button type="button" class="${SINGLE_DELIVERY_STAGE==='print'?'on':''}" data-smod="print" ${printTabs.length?'':'disabled'}>打印制作</button>
+      <button type="button" class="${SINGLE_DELIVERY_STAGE==='export'?'on':''}" data-smod="export">导出</button>
+    </div>
+    <div class="sm-topbar-meta"><b>《${esc(item.name||d.title||'当前歌曲')}》</b><span>已完成交付</span></div>
+    <div class="sm-topbar-ops">
+      <button type="button" class="sm-back-btn" data-smod-back="1">← 返回歌曲列表</button>
+    </div>
+  </header>`;
   const log=(d.log||[]).map(x=>`<div>${esc(x.t||'')}　${esc(x.m||'')}</div>`).join('');
-  const media = active.images
-    ? `<div class="single-delivery__gallery">${active.images.map(image=>`<article><img src="${esc(asset(image.url))}" alt="" onclick="zoom('${jsq(asset(image.url))}','${jsq(image.title)}')"><div><b>${esc(image.label)}</b><a class="mini" href="${esc(asset(image.url))}?dl=1">下载图片</a></div></article>`).join('')}</div>`
-    : `<div class="single-delivery__canvas-frame ${active.print?'print-canvas':''}"><img src="${esc(asset(active.url))}" alt="" onclick="zoom('${jsq(asset(active.url))}','${jsq(active.title)}')"></div>`;
-  return `<section class="single-delivery"><div class="single-delivery__head"><div><span>SONG OBJECT / DELIVERY</span><h3>《${esc(item.name||d.title||'当前歌曲')}》制作完成</h3></div><p>先浏览成品；需要打印时进入“打印制作”，在这里查看适配画布并下载原尺寸文件。</p></div><div class="single-delivery__shell"><nav class="single-delivery__nav"><b>本次交付</b>${tabs.map(t=>`<button type="button" class="${t.key===active.key?'on':''} ${t.print?'print':''}" data-delivery-tab="${t.key}"><i>${t.no}</i><span>${esc(t.label)}<small>${esc(t.sub)}</small></span></button>`).join('')}</nav><div class="single-delivery__canvas"><div class="single-delivery__canvas-head"><span>${esc(active.label)} · ${esc(active.sub)}</span>${active.pdf?`<a class="mini" href="${esc(asset(active.pdf))}?dl=1">下载印刷 PDF</a>`:''}${active.images?'':`<a class="mini" href="${esc(asset(active.url))}?dl=1">下载原图</a>`}</div>${media}${active.print?`<div class="single-delivery__print-note"><b>打印制作</b><span>这是适配网页窗口的预览。下载 PDF 或原图后，请以 100% 原尺寸输出。</span></div>`:''}${log?`<details class="single-delivery__logs"><summary>查看制作记录</summary><div>${log}</div></details>`:''}</div></div></section>`;
+
+  if(SINGLE_DELIVERY_STAGE==='export'){
+    const productGallery=[];
+    const fileRows=[];
+    productTabs.forEach(t=>{
+      if(t.images){
+        t.images.forEach(im=>{
+          const shortLbl = String(im.label||'').replace(/^长条透明款\s*·\s*/, '').replace(/^透明方形圆环款\s*·\s*/, '');
+          productGallery.push({cat:t.label,label:(t.label==='电商白底图'&&shortLbl)?shortLbl:im.label,url:im.url,title:im.title||im.label});
+          fileRows.push({cat:t.label,name:im.label,sub:'高清成品',url:im.url});
+        });
+      }else if(t.url){
+        const displayLbl = t.label==='整组总览' ? '全套成品概览' : (t.label==='黑胶播放界面' ? '黑胶播放卡' : t.label);
+        productGallery.push({cat:t.label,label:displayLbl,url:t.url,title:t.title||t.label});
+        fileRows.push({cat:t.label,name:t.title||t.label,sub:t.sub,url:t.url});
+      }
+    });
+    printTabs.forEach(t=>{
+      if(t.pdf) fileRows.push({cat:'打印 PDF',name:t.label,sub:t.sub,url:t.pdf});
+      if(t.url) fileRows.push({cat:'打印 PNG',name:t.label,sub:t.sub,url:t.url});
+    });
+    return `<section class="single-delivery sm-workbench sm-workbench--delivery">${topbar}<div class="sm-export-body"><div class="sm-export-hero"><div><h3>整套商品图与印刷文件导出</h3><p>包含全部钥匙扣商品图、电商白底图、黑胶播放界面与 A4 印刷拼版 PNG / PDF，一键打包下载。</p></div><div class="sm-export-ops"><a class="sm-primary-btn" href="${esc(zipHref)}">下载全部文件 ZIP</a><button type="button" class="sm-back-btn" data-smod-reveal="1">打开本地文件夹</button></div></div>${productGallery.length?`<div class="sm-export-sec-title">已生成商品图 · 共 ${productGallery.length} 张（点击可放大检视）</div><div class="sm-export-gallery">${productGallery.map(g=>`<figure class="sm-ex-card"><div class="sm-ex-thumb" onclick="zoom('${jsq(asset(g.url))}','${jsq(g.title)}')"><img src="${esc(asset(g.url))}" alt="${esc(g.label)}" loading="lazy"></div><figcaption><span class="sm-cat">${esc(g.cat)}</span><b title="${esc(g.label)}">${esc(g.label)}</b></figcaption></figure>`).join('')}</div>`:''}<div class="sm-export-sec-title">全部交付文件清单</div><div class="sm-export-list">${fileRows.map(f=>`<div class="sm-export-row"><span class="sm-cat">${esc(f.cat)}</span><b>${esc(f.name)}</b><small>${esc(f.sub||'')}</small><a class="sm-row-link" href="${esc(asset(f.url))}" target="_blank" rel="noopener">查看原图</a></div>`).join('')}</div>${log?`<details class="single-delivery__logs"><summary>查看制作记录</summary><div>${log}</div></details>`:''}</div></section>`;
+  }
+
+  // 打印制作页：完全对齐专辑「⑤ 打印制作 · A4 拼版」单栏全宽结构（无左栏、无重复下载钮，只留 1:1 总览大图 + A4 拼版打开/PDF 按钮）
+  const proofItem = printTabs.find(t=>t.key==='fold-proof') || printTabs[0];
+  const sheetItem = printTabs.find(t=>t.key==='fold-sheet') || printTabs.find(t=>t.key==='print') || proofItem;
+  const playSheetItem = printTabs.find(t=>t.key==='print');
+  return `<section class="single-delivery sm-workbench sm-workbench--delivery">${topbar}<div class="sm-print-page">
+    <div class="sm-print-card">
+      <div class="sm-print-head"><b>打印制作 · A4 拼版</b></div>
+      <div class="sm-print-actions">
+        ${sheetItem?`<a class="sm-primary-btn" href="${esc(asset(sheetItem.url))}" target="_blank" rel="noopener">打开 ${esc(sheetItem.label)}（PNG）</a>`:''}
+        ${sheetItem&&sheetItem.pdf?`<a class="sm-back-btn" href="${esc(asset(sheetItem.pdf))}" target="_blank" rel="noopener">拼版 PDF（含裁切/折线）</a>`:''}
+        ${playSheetItem&&playSheetItem!==sheetItem&&playSheetItem.pdf?`<a class="sm-back-btn" href="${esc(asset(playSheetItem.pdf))}" target="_blank" rel="noopener">播放界面 A4 拼版 PDF</a>`:''}
+      </div>
+      <div class="sm-print-notice">打印设置务必选 <b>「实际大小 / 100%」</b>（默认「适合页面」会缩小尺寸）。打印后先量页脚 <b>50mm 校验尺</b> 是否准确，再沿裁切线与折线折叠。</div>
+      <div class="sm-print-sheet" onclick="zoom('${jsq(asset(proofItem.url))}','${jsq(proofItem.title||proofItem.label)}')">
+        <img src="${esc(asset(proofItem.url))}" alt="${esc(proofItem.label)}">
+        <span>${esc(proofItem.label)}（含裁切线 / 折线 / 50mm 校验尺 · 点击可放大滚轮检视）</span>
+      </div>
+    </div>
+    ${log?`<details class="single-delivery__logs"><summary>查看制作记录</summary><div>${log}</div></details>`:''}
+  </div></section>`;
 }
 function bindSingleDelivery(){
   $$('.single-delivery [data-delivery-tab]').forEach(btn=>btn.onclick=()=>{SINGLE_DELIVERY_TAB=btn.dataset.deliveryTab; if(LAST_PAINT) paint(LAST_PAINT);});
+  $$('.single-delivery [data-smod]').forEach(btn=>btn.onclick=()=>{
+    const m=btn.dataset.smod;
+    if(m==='design') return returnSongMaker();
+    SINGLE_DELIVERY_STAGE=m;
+    if(LAST_PAINT) paint(LAST_PAINT);
+  });
+  const backBtn=$('.single-delivery [data-smod-back]');
+  if(backBtn) backBtn.onclick=returnArtistList;
+  const revBtn=$('.single-delivery [data-smod-reveal]');
+  if(revBtn) revBtn.onclick=()=>{ if(JOB) fetch('/api/reveal?id='+encodeURIComponent(JOB),{method:'POST'}).catch(()=>{}); };
+  // 交付舞台内直接支持滚轮以鼠标为中心缩放 + 按住左键/滚轮中键拖动 + 底部 - 100% + 控制
+  const canvas=$('.single-delivery [data-deliv-canvas]');
+  const img=$('.single-delivery [data-deliv-img]');
+  const zVal=$('.single-delivery [data-deliv-zoom-val]');
+  if(canvas && img){
+    let sc=1, tx=0, ty=0, drag=false, lx=0, ly=0, ptr=null;
+    const apply=()=>{
+      const baseH = Math.max(260, Math.round((canvas.clientHeight || 520) * 0.86));
+      img.style.height = Math.round(baseH * sc) + 'px';
+      img.style.maxHeight = 'none';
+      img.style.maxWidth = 'none';
+      img.style.transform=`translate3d(${Math.round(tx)}px,${Math.round(ty)}px,0)`;
+      if(zVal) zVal.textContent=Math.round(sc*100)+'%';
+    };
+    apply();
+    $$('.single-delivery [data-deliv-zoom]').forEach(b=>b.onclick=()=>{
+      const act=b.dataset.delivZoom;
+      if(act==='reset'){sc=1;tx=0;ty=0;}
+      else sc=Math.max(0.5,Math.min(5,sc*(act==='+'?1.18:0.85)));
+      apply();
+    });
+    canvas.addEventListener('wheel',e=>{
+      e.preventDefault();
+      const next=Math.max(0.5,Math.min(5,sc*(e.deltaY<0?1.16:0.86)));
+      const r=canvas.getBoundingClientRect();
+      const cx=e.clientX-(r.left+r.width/2), cy=e.clientY-(r.top+r.height/2);
+      const ratio=next/sc;
+      tx=cx-(cx-tx)*ratio; ty=cy-(cy-ty)*ratio; sc=next;
+      apply();
+    },{passive:false});
+    canvas.addEventListener('mousedown',e=>{if(e.button===1)e.preventDefault();});
+    canvas.addEventListener('auxclick',e=>{if(e.button===1)e.preventDefault();});
+    canvas.addEventListener('dblclick',()=>{sc=1;tx=0;ty=0;apply();});
+    canvas.addEventListener('pointerdown',e=>{
+      if(e.button!==0&&e.button!==1)return;
+      e.preventDefault(); drag=true; ptr=e.pointerId; lx=e.clientX; ly=e.clientY;
+      canvas.classList.add('dragging');
+      try{canvas.setPointerCapture(e.pointerId);}catch(_){}
+    });
+    canvas.addEventListener('pointermove',e=>{
+      if(!drag||(ptr!==null&&e.pointerId!==ptr))return;
+      tx+=e.clientX-lx; ty+=e.clientY-ly; lx=e.clientX; ly=e.clientY;
+      apply();
+    });
+    const end=e=>{
+      if(!drag)return; drag=false; ptr=null; canvas.classList.remove('dragging');
+      if(e&&e.pointerId!==undefined){try{canvas.releasePointerCapture(e.pointerId);}catch(_){}}
+    };
+    canvas.addEventListener('pointerup',end);
+    canvas.addEventListener('pointercancel',end);
+    canvas.addEventListener('lostpointercapture',end);
+    const fullBtn=$('.single-delivery [data-deliv-full]');
+    if(fullBtn) fullBtn.onclick=()=>zoom(img.src, img.alt||'高清预览');
+  }
 }
 function batchPrintGallery(d){
   const renderCard=(p, kind)=>{
@@ -2981,8 +3408,11 @@ let LAST_PAINT=null;
 function paint(d){
   LAST_PAINT=d;
   const box = $('#content');
-  const compactSingle = d.mode === 'song' && (d.items||[]).length === 1;
-  if(compactSingle && d.status !== 'running'){ const delivery=singleDeliveryView(d); if(delivery){box.innerHTML=delivery;bindSingleDelivery();return;} }
+  const compactSingle = d.mode === 'song' && (d.items||[]).length <= 1;
+  if(compactSingle){
+    const delivery=singleDeliveryView(d);
+    if(delivery){box.innerHTML=delivery;bindSingleDelivery();return;}
+  }
   // 单曲的总览源文件本身只含一张缩略卡；不能像批量总览那样拉伸到整行。
   const previewStyle = compactSingle ? 'width:auto;max-width:100%;height:auto;margin:0 auto;display:block;cursor:zoom-in' : 'width:100%;display:block;cursor:zoom-in';
   const overviewBoxStyle = compactSingle ? 'max-width:620px;margin:0 auto 18px' : 'margin-bottom:18px';
@@ -3116,34 +3546,74 @@ function paint(d){
   }
 }
 
-/* ---------------- 放大 ---------------- */
+/* ---------------- 放大（支持滚轮中心缩放 + 左键/滚轮中键拖动 + 双击复位） ---------------- */
+let _lbScale=1, _lbTx=0, _lbTy=0, _lbDrag=false, _lbMoved=false, _lbX=0, _lbY=0, _lbPtr=null;
+function _applyLbTransform(){
+  const image = $('#lbimg');
+  if(!image) return;
+  image.dataset.scale = String(_lbScale);
+  image.style.transform = `translate3d(${Math.round(_lbTx)}px,${Math.round(_lbTy)}px,0) scale(${_lbScale.toFixed(4)})`;
+}
 function zoom(url, cap){
   const image = $('#lbimg');
-  image.dataset.scale = '1';
-  image.style.transform = 'scale(1)';
-  /* 🔴 绝不能把 cap 拼进 innerHTML。
-     cap 来自歌名/歌手/画布名（用户可控），内联 onclick 里 jsq() 只保证
-     「JS 字符串不被引号截断」—— 浏览器解析属性时会先把 HTML 实体**解码回原字符**，
-     所以传到这里的就是**原文**（如 `<img src=x onerror=...>`）。
-     拼进 innerHTML 会被当标签执行 → 存储型 XSS。
-     用 textContent 建文本节点，标签只会原样显示成文字。 */
+  _lbScale = 1; _lbTx = 0; _lbTy = 0; _lbDrag = false; _lbMoved = false;
+  image.draggable = false;
+  _applyLbTransform();
   const box = $('#lbcap');
   box.textContent = String(cap == null ? '' : cap);
   const sm = document.createElement('small');
-  sm.textContent = '滚轮向上放大、向下缩小 · 点击空白处关闭 · 右键可另存';
+  sm.textContent = '滚轮缩放 · 按住左键或滚轮中键拖动 · 双击复位 · 点击空白关闭';
   box.appendChild(sm);
   $('#lb').classList.add('on');
   image.src = url;
 }
-$('#lb').onclick = ()=> $('#lb').classList.remove('on');
+$('#lb').onclick = e=>{
+  if(_lbMoved){ _lbMoved=false; return; }
+  if(e.target===$('#lb')) $('#lb').classList.remove('on');
+};
+$('#lb').addEventListener('mousedown', e=>{ if(e.button===1) e.preventDefault(); });
+$('#lb').addEventListener('auxclick', e=>{ if(e.button===1) e.preventDefault(); });
+$('#lb').addEventListener('dblclick', e=>{
+  if(!$('#lb').classList.contains('on')) return;
+  _lbScale=1; _lbTx=0; _lbTy=0; _applyLbTransform();
+});
+$('#lb').addEventListener('pointerdown', e=>{
+  if(!$('#lb').classList.contains('on')) return;
+  if(e.button!==0 && e.button!==1) return;
+  if(e.target===$('#lb') && e.button===0) return;
+  e.preventDefault();
+  _lbDrag=true; _lbMoved=false; _lbPtr=e.pointerId; _lbX=e.clientX; _lbY=e.clientY;
+  $('#lb').classList.add('dragging');
+  try{ $('#lb').setPointerCapture(e.pointerId); }catch(_){}
+});
+$('#lb').addEventListener('pointermove', e=>{
+  if(!_lbDrag || (_lbPtr!==null && e.pointerId!==_lbPtr)) return;
+  const dx=e.clientX-_lbX, dy=e.clientY-_lbY;
+  if(Math.abs(dx)>2 || Math.abs(dy)>2) _lbMoved=true;
+  _lbTx+=dx; _lbTy+=dy; _lbX=e.clientX; _lbY=e.clientY;
+  _applyLbTransform();
+});
+const _endLbDrag = e=>{
+  if(!_lbDrag) return;
+  _lbDrag=false; _lbPtr=null;
+  $('#lb').classList.remove('dragging');
+  if(e && e.pointerId!==undefined){ try{ $('#lb').releasePointerCapture(e.pointerId); }catch(_){} }
+};
+$('#lb').addEventListener('pointerup', _endLbDrag);
+$('#lb').addEventListener('pointercancel', _endLbDrag);
+$('#lb').addEventListener('lostpointercapture', _endLbDrag);
 $('#lb').addEventListener('wheel', e=>{
   if(!$('#lb').classList.contains('on')) return;
   e.preventDefault();
-  const image = $('#lbimg');
-  const current = Number(image.dataset.scale || 1);
-  const next = Math.max(.5, current * (e.deltaY < 0 ? 1.16 : .86));
-  image.dataset.scale = String(next);
-  image.style.transform = `scale(${next})`;
+  const next = Math.max(.5, Math.min(5, _lbScale * (e.deltaY < 0 ? 1.16 : .86)));
+  const rect = $('#lb').getBoundingClientRect();
+  const cx = e.clientX - (rect.left + rect.width / 2);
+  const cy = e.clientY - (rect.top + rect.height / 2);
+  const ratio = next / _lbScale;
+  _lbTx = cx - (cx - _lbTx) * ratio;
+  _lbTy = cy - (cy - _lbTy) * ratio;
+  _lbScale = next;
+  _applyLbTransform();
 }, {passive:false});
 document.addEventListener('keydown', e=>{
   if(e.key === 'Escape') $('#lb').classList.remove('on');

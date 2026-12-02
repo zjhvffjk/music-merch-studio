@@ -2709,6 +2709,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._file(os.path.join(HERE, "index.html"))
             if p in ("/artist-browser.js", "/artist-browser.css", "/studio-glass.js", "/studio-glass.css", "/design-glass.css", "/design-glass.js", "/glass-tokens.css", "/theme-sync.js", "/player-glass.css", "/player-glass.js", "/player-immersive.css", "/player-immersive.js", "/player-audiofx.js", "/player-library.js"):
                 return self._file(os.path.join(HERE, p[1:]))
+            if p in ("/keychain-overlay/keychain_overlay.png", "/keychain-overlay/clear_square_ring_overlay.png"):
+                return self._file(os.path.join(ROOT, "assets", "keychain", os.path.basename(p)))
             if p == "/favicon.ico":
                 return self._json({}, 404)
 
@@ -3192,6 +3194,103 @@ class Handler(BaseHTTPRequestHandler):
                     slog("SYS", "作品库批量回收 %d 条（失败 %d 条）" % (len(moved), len(failed)))
                 return self._json({"ok": True, "moved": moved, "failed": failed,
                                    "note": "已移入回收站（未删除）"})
+
+            if p == "/api/song/preview":
+                import base64 as _b64, io as _io
+                req = json.loads(self._body() or b"{}")
+                view = str(req.get("view") or "keychain")
+                name = str(req.get("name") or "未命名歌曲").strip()
+                artist = str(req.get("artist") or "未知歌手").strip()
+                pic = str(req.get("pic") or "").strip()
+                upload_uid = str(req.get("coverUpload") or "").strip()
+                dur_s = 239
+                try:
+                    raw_dur = str(req.get("dur") or "")
+                    if ":" in raw_dur:
+                        mm_s, ss_s = raw_dur.split(":", 1)
+                        dur_s = max(30, int(mm_s) * 60 + int(ss_s))
+                except Exception:
+                    pass
+                with tempfile.TemporaryDirectory() as td:
+                    cpath = os.path.join(td, "cover.jpg")
+                    loaded = False
+                    if upload_uid:
+                        up_p = DSDESIGN._upload_path(upload_uid)
+                        if up_p and os.path.isfile(up_p):
+                            Image.open(up_p).convert("RGB").save(cpath, "JPEG", quality=92)
+                            loaded = True
+                    if not loaded and pic:
+                        if pic.startswith(("http://", "https://")):
+                            im_cov = DSDESIGN._fetch_cover(pic)
+                            if im_cov is not None:
+                                im_cov.convert("RGB").save(cpath, "JPEG", quality=92)
+                                loaded = True
+                    if not loaded:
+                        return self._json({"error": "封面暂不可用"}, 400)
+                    normalize_cover(cpath, 900)
+                    ppath = os.path.join(td, "player.png")
+                    cmt_raw = str(req.get("comments") or "999+")
+                    cmt = "999+" if cmt_raw == "auto" else cmt_raw
+                    make_player(
+                        cpath, ppath, name, artist, dur_s,
+                        width=1000,
+                        played_ratio=float(DEFAULTS.get("played", 0.35)),
+                        playlist=str(req.get("playlist") or DEFAULTS.get("playlist", "我喜欢的音乐")),
+                        likes=str(req.get("likes") or DEFAULTS.get("likes", "999+")),
+                        comments=cmt,
+                        listeners=str(req.get("listeners") or DEFAULTS.get("listeners", "999+人")),
+                        quality=str(DEFAULTS.get("quality", "SQ")),
+                        statusbar=False,
+                        ratio=float(DEFAULTS.get("ratio", 5.0 / 3.0)),
+                        vip=bool(req.get("vip", DEFAULTS.get("vip", True))),
+                        follow=bool(req.get("follow", DEFAULTS.get("follow", True))),
+                        video_tag=False, fav_loop=True,
+                        playback_mode=str(req.get("playbackMode") or "loop"),
+                        player_style=resolve_player_style(req.get("playerSkinId")),
+                    )
+                    def _img_data_url(im_obj, max_side=1440):
+                        w, h = im_obj.size
+                        if max(w, h) > max_side:
+                            r = max_side / float(max(w, h))
+                            im_obj = im_obj.resize((max(1, int(w * r)), max(1, int(h * r))), Image.LANCZOS)
+                        buf = _io.BytesIO()
+                        im_obj.save(buf, format="PNG", optimize=True)
+                        return "data:image/png;base64," + _b64.b64encode(buf.getvalue()).decode("ascii")
+
+                    items_out = []
+                    if view == "vinyl":
+                        vpath = os.path.join(td, "vinyl.png")
+                        VINYL.make(
+                            cpath, vpath, name, artist, dur_s,
+                            width=900,
+                            played_ratio=0.10,
+                            player_style=resolve_player_style(req.get("playerSkinId")),
+                            playback_mode=str(req.get("playbackMode") or "loop"),
+                            likes=str(req.get("likes") or "999w+"),
+                            comments=cmt,
+                            quality=str(DEFAULTS.get("quality", "极高音质")),
+                        )
+                        with Image.open(vpath) as vim:
+                            items_out.append({"label": "黑胶播放界面", "url": _img_data_url(vim.convert("RGBA"), 1440)})
+                    else:
+                        req_styles = req.get("shopStyles") or ["classic"]
+                        if isinstance(req_styles, str):
+                            req_styles = [req_styles]
+                        styles = [SHOP.parse_style(s) for s in req_styles if s] or ["classic"]
+                        bg_mode = "transparent" if (view == "keychain" or req.get("shopBg") == "transparent") else "white"
+                        canvas_kind = "square" if view == "keychain" else ((req.get("shopCanvas") or ["square"])[0] if isinstance(req.get("shopCanvas"), list) else "square")
+                        for st in styles:
+                            ov = shop_assets(st)
+                            if ov is None:
+                                continue
+                            spec = SHOP.style_info(st)
+                            im_u = SHOP.build_unit(ppath, ov, kind=canvas_kind, bg=bg_mode, style=st)
+                            items_out.append({
+                                "style": st,
+                                "label": spec.get("label", st),
+                                "url": _img_data_url(im_u, 1440),
+                            })
+                    return self._json({"ok": True, "view": view, "items": items_out})
 
             if p == "/api/run":
                 req = json.loads(self._body() or b"{}")

@@ -401,6 +401,11 @@ html:not([data-theme="dark"]) .stage {
 .piece {
   box-shadow: 0 14px 32px rgba(0, 0, 0, 0.42) !important;
 }
+/* 圆形盘面透明底 + 柔和暗边，消除深色画布下的圆边抗锯齿白毛边 */
+.swrap.disc .piece {
+  background: transparent !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+}
 .slab, .cap, .empty, .printTip, .notes, .dlItem .t small, .batchItem .bt small, .bcell .bh small {
   color: var(--dg-ink-3) !important;
 }
@@ -720,8 +725,19 @@ html:not([data-theme="dark"]) .stage {
 /* ==========================================================================
    #mod-design 黄金双栏排版修复（消除右半屏死黑，左边改资料 + 右边传底图并排）
    ========================================================================== */
+/* 被 showMod() 隐藏的模块始终彻底隐藏，绝不与打印制作/九视图/导出串页 */
+.mod[hidden] {
+  display: none !important;
+}
+/* 仅「设计」模块显示右侧原始封面与视觉 DNA；切到打印/九视图/导出时自动全宽 */
+body.hide-insp .studio {
+  grid-template-columns: 1fr !important;
+}
+body.hide-insp .studio > .insp {
+  display: none !important;
+}
 /* 批量设计外层容器始终全宽，避免被 #mod-design 双列网格压成左半屏 */
-body.batch-design .mod#mod-design {
+body.batch-design .mod#mod-design:not([hidden]) {
   display: block !important;
 }
 #mod-design > #batchDesign {
@@ -757,7 +773,7 @@ body.batch-design .mod#mod-design {
 }
 
 @media (min-width: 980px) {
-  body:not(.batch-design) .mod#mod-design {
+  body:not(.batch-design) .mod#mod-design:not([hidden]) {
     display: grid !important;
     grid-template-columns: minmax(360px, 1fr) minmax(360px, 1fr) !important;
     gap: 18px !important;
@@ -804,7 +820,7 @@ body.batch-design .mod#mod-design {
   }
 }
 @media (max-width: 979px) {
-  .mod#mod-design {
+  .mod#mod-design:not([hidden]) {
     display: flex !important;
     flex-direction: column !important;
     gap: 16px !important;

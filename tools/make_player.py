@@ -63,8 +63,19 @@ MX_T = 0.0653           # 文字左右边距 (占宽)
 TAG_X0 = 0.0534         # 标签胶囊左边界
 
 
-def _font(size, bold=False):
-    for p in ([BD, RG] if bold else [RG, BD]):
+def _has_hangul(text):
+    return any(
+        0xAC00 <= ord(c) <= 0xD7AF or 0x1100 <= ord(c) <= 0x11FF or 0x3130 <= ord(c) <= 0x318F
+        for c in (text or "")
+    )
+
+
+def _font(size, bold=False, text=""):
+    cands = ([BD, RG] if bold else [RG, BD])
+    if _has_hangul(text):
+        kr = [r"C:\Windows\Fonts\malgunbd.ttf", r"C:\Windows\Fonts\malgun.ttf"] if bold else [r"C:\Windows\Fonts\malgun.ttf", r"C:\Windows\Fonts\malgunbd.ttf"]
+        cands = kr + cands
+    for p in cands:
         if os.path.exists(p):
             try:
                 return ImageFont.truetype(p, size, index=0)
@@ -531,7 +542,7 @@ def make(cover_path, out_path, title, artist, duration, width=1200,
 
     # ---------- 4. 歌名 + VIP + 互动数 ----------
     title_y = H * TITLE_Y
-    f_title = _font(int(W * 0.0420), bold=True)
+    f_title = _font(int(W * 0.0420), bold=True, text=title)
     d.text((mxt, title_y), title, font=f_title, fill=text_main, anchor="lm")
 
     # 「VIP」小标签 (付费歌曲才有; 实测宽 0.0467W / 高 0.0365W)
@@ -560,7 +571,7 @@ def make(cover_path, out_path, title, artist, duration, width=1200,
 
     # ---------- 5. 歌手 (+ 「关注」按钮 或 > 箭头) ----------
     art_y = H * ART_Y
-    f_art = _font(int(W * 0.0325))
+    f_art = _font(int(W * 0.0325), text=artist)
     d.text((mxt, art_y), artist, font=f_art, fill=text_sub, anchor="lm")
     aw = tw_of(d, artist, f_art)
 
