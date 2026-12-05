@@ -38,8 +38,19 @@ BAR_REST = (70, 70, 76)
 TAG_BG = (40, 42, 46)
 
 
-def _font(size, bold=False):
-    for p in ([BD, RG] if bold else [RG, BD]):
+def _has_hangul(text):
+    return any(
+        0xAC00 <= ord(c) <= 0xD7AF or 0x1100 <= ord(c) <= 0x11FF or 0x3130 <= ord(c) <= 0x318F
+        for c in (text or "")
+    )
+
+
+def _font(size, bold=False, text=""):
+    cands = ([BD, RG] if bold else [RG, BD])
+    if _has_hangul(text):
+        kr = [r"C:\Windows\Fonts\malgunbd.ttf", r"C:\Windows\Fonts\malgun.ttf"] if bold else [r"C:\Windows\Fonts\malgun.ttf", r"C:\Windows\Fonts\malgunbd.ttf"]
+        cands = kr + cands
+    for p in cands:
         if os.path.exists(p):
             try:
                 return ImageFont.truetype(p, size, index=0)
@@ -232,11 +243,11 @@ def make(cover_path, out_path, title, artist, duration, width=1200,
     # ---------- 5. 歌名 / 歌手 ----------
     mx = W * 0.085
     title_y = int(H * 0.607)
-    f_title = _font(int(W * 0.062), bold=True)
+    f_title = _font(int(W * 0.062), bold=True, text=title)
     d.text((mx, title_y), title, font=f_title, fill=text_main, anchor="lm")
 
     ar_y = int(H * 0.655)
-    f_art = _font(int(W * 0.034))
+    f_art = _font(int(W * 0.034), text=artist)
     d.text((mx, ar_y), artist, font=f_art, fill=text_sub, anchor="lm")
     aw = d.textlength(artist, font=f_art)
     cxx = mx + aw + W * 0.022

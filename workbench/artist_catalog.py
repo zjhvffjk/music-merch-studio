@@ -6,6 +6,7 @@ resolved in NetEase's namespace; returned songs keep their actual performers.
 import copy
 import hashlib
 import json
+import re
 import threading
 import time
 
@@ -43,6 +44,38 @@ def _get(path, params=None):
     return _check(response.json())
 
 
+def _norm_artist(s):
+    return re.sub(r'[\s·.\-_]+', '', str(s or '').strip().casefold())
+
+
+def _artist_match_score(artist, target):
+    """综合名称匹配度与作品量级给网易云歌手候选打分，避免命中同名低作品路人小号（如 7 首歌的同名“邓紫棋”）。"""
+    t = str(target or '').strip().casefold()
+    t_norm = _norm_artist(t)
+    name = str(artist.get('name') or '').strip().casefold()
+    name_norm = _norm_artist(name)
+    aliases = [str(v).strip().casefold() for v in (*(artist.get('alias') or []), *(artist.get('transNames') or [])) if str(v).strip()]
+    alb = int(artist.get('albumSize') or 0)
+    music = int(artist.get('musicSize') or 0)
+    mv = int(artist.get('mvSize') or 0)
+    popularity = min(alb, 60) * 1.2 + min(music, 200) * 0.15 + min(mv, 50) * 0.4
+
+    name_score = 0.0
+    if name == t or (t_norm and name_norm == t_norm):
+        name_score = 100.0
+    elif len(t) >= 2 and (name.endswith(t) or name.startswith(t + ' ') or name.startswith(t + '(') or name.startswith(t + '（') or (t_norm and name_norm.endswith(t_norm) and len(t_norm) >= 2)):
+        # 支持如 "G.E.M.邓紫棋"、"G.E.M. 邓紫棋"、"周杰伦 (Jay)" 等带艺名前缀/括号后缀的官方名
+        prefix = name[:-len(t)] if name.endswith(t) else ''
+        if not prefix or prefix[-1] in '. ·-_/' or prefix.isascii():
+            name_score = 95.0
+    elif any(a == t or (t_norm and _norm_artist(a) == t_norm) for a in aliases) and len(aliases) <= 4:
+        name_score = 88.0
+
+    if name_score <= 0:
+        return -1.0
+    return name_score + popularity
+
+
 def resolve_artist(name):
     name = str(name).strip()[:100]
     if not name:
@@ -51,10 +84,11 @@ def resolve_artist(name):
     def fetch():
         body = _get('/search/get', {'s': name, 'type': 100, 'limit': 15, 'offset': 0})
         artists = (body.get('result') or {}).get('artists') or []
-        for artist in artists:
-            names = [artist.get('name', ''), *(artist.get('alias') or []), *(artist.get('transNames') or [])]
-            if any(str(value).casefold() == name.casefold() for value in names):
-                return artist
+        scored = [(_artist_match_score(a, name), a) for a in artists]
+        scored = [pair for pair in scored if pair[0] > 0]
+        if scored:
+            scored.sort(key=lambda pair: pair[0], reverse=True)
+            return scored[0][1]
         raise RuntimeError('未找到名称匹配的网易云歌手，现有热门歌曲仍可使用')
     return _cached(('resolve', name.casefold()), fetch)
 

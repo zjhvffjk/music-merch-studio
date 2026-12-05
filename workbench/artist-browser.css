@@ -42,3 +42,35 @@
 .catalog-album-select input:checked::after{content:"";width:4px;height:8px;border:solid #fff;border-width:0 2px 2px 0;transform:translateY(-1px) rotate(45deg);filter:drop-shadow(0 1px 1px #000)}
 .catalog-album-select input:focus-visible{outline:2px solid var(--red);outline-offset:2px}
 .catalog-album-design{align-self:stretch;margin-top:auto;font-size:11px;color:var(--red)}
+
+/* 多平台歌曲数据源切换条 */
+.catalog-sourcebar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 8px;
+  font-size: 12px;
+  color: var(--g-ink-3, #94a3b8);
+}
+.catalog-sourcebar button {
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--g-border, rgba(255, 255, 255, 0.14));
+  background: var(--g-surface, rgba(255, 255, 255, 0.05));
+  color: var(--g-ink-2, #cbd5e1);
+  font-size: 12px;
+  cursor: pointer;
+  transition: background 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+.catalog-sourcebar button:hover {
+  border-color: var(--g-accent, #45e3c2);
+  color: var(--g-accent, #45e3c2);
+}
+.catalog-sourcebar button[aria-pressed="true"] {
+  border-color: var(--g-accent, #45e3c2);
+  background: rgba(69, 227, 194, 0.18);
+  color: var(--g-accent, #45e3c2);
+  font-weight: 600;
+}

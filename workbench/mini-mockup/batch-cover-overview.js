@@ -7,6 +7,8 @@ const COVERS_PER_POSTER = 8;
 const PAPER_INK = '#201d21';
 const PAPER_MUTED_INK = '#493f48';
 export const SINGLE_COVER_LABEL = '专辑封面商品图';
+const STUDIO_SUFFIX = '（冷灰棚拍）';
+export const STUDIO_COVER_LABEL = SINGLE_COVER_LABEL + STUDIO_SUFFIX;
 
 async function loadPosterAsset(name, type) {
   const response = await fetch(new URL(`./assets/${name}`, import.meta.url));
@@ -106,9 +108,18 @@ function drawCaseShadow(ctx, { x, y, width, height }) {
   ctx.restore();
 }
 
-async function loadPosterLayers(watermark) {
+function drawStudioBackground(ctx, size) {
+  const light = ctx.createRadialGradient(size * .47, size * .43, 0, size * .50, size * .47, size * .73);
+  light.addColorStop(0, '#f7f9fc');
+  light.addColorStop(.57, '#e5ebf1');
+  light.addColorStop(1, '#bdc9d5');
+  ctx.fillStyle = light;
+  ctx.fillRect(0, 0, size, size);
+}
+
+async function loadPosterLayers(watermark, studio) {
   const [background, marks, stamp] = await Promise.all([
-    loadPosterAsset('batch-cover-paper.webp', 'image/webp'),
+    studio ? null : loadPosterAsset('batch-cover-paper.webp', 'image/webp'),
     loadPosterAsset('batch-cover-platforms.svg', 'image/svg+xml'),
     watermark ?? loadWatermark().catch(() => undefined),
   ]);
@@ -123,7 +134,8 @@ async function renderCoverPoster(albums, covers, { background, marks, stamp }, h
   try {
     const ctx = canvas.getContext('2d');
     ctx.imageSmoothingQuality = 'high';
-    await drawCoverPaper(ctx, background, covers, size);
+    if (background) await drawCoverPaper(ctx, background, covers, size);
+    else drawStudioBackground(ctx, size);
     drawPosterHeader(ctx, albums, size, { ...header, count: covers.length });
     drawPosterFooter(ctx, marks, size);
 
@@ -149,9 +161,9 @@ async function renderCoverPoster(albums, covers, { background, marks, stamp }, h
   }
 }
 
-export async function exportSingleCoverPoster(album, cover, watermark) {
+export async function exportSingleCoverPoster(album, cover, watermark, { studio = false } = {}) {
   if (!cover) throw Error('缺少专辑正视图');
-  return renderCoverPoster([album], [cover], await loadPosterLayers(watermark), { single: true });
+  return renderCoverPoster([album], [cover], await loadPosterLayers(watermark, studio), { single: true });
 }
 
 export async function exportBatchCoverPosters(albums, covers) {

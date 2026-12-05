@@ -1,0 +1,706 @@
+/* ==========================================================================
+   拾音工坊 · 独立网页音乐播放器样式（液态玻璃体系 · 深浅主题自适应）
+   - 顶层底部悬浮播放条（进设计台 iframe 时持续播放不中断）
+   - 支持收起为迷你旋转黑胶胶囊、播放队列抽屉、同步滚动歌词、音源管理弹窗
+   ========================================================================== */
+
+:root {
+  --mp-bg: rgba(16, 22, 34, 0.82);
+  --mp-bg-strong: rgba(13, 18, 29, 0.94);
+  --mp-surface: rgba(255, 255, 255, 0.06);
+  --mp-surface-hover: rgba(255, 255, 255, 0.12);
+  --mp-border: rgba(255, 255, 255, 0.14);
+  --mp-ink: #f1f5f9;
+  --mp-ink-2: #94a3b8;
+  --mp-accent: #45e3c2;
+  --mp-accent-soft: rgba(69, 227, 194, 0.16);
+  --mp-accent-ink: #06211c;
+  --mp-shadow: 0 20px 50px -16px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+html:not([data-theme="dark"]) {
+  --mp-bg: rgba(255, 255, 255, 0.86);
+  --mp-bg-strong: rgba(255, 255, 255, 0.96);
+  --mp-surface: rgba(15, 23, 42, 0.05);
+  --mp-surface-hover: rgba(15, 23, 42, 0.10);
+  --mp-border: rgba(15, 23, 42, 0.12);
+  --mp-ink: #0f172a;
+  --mp-ink-2: #475569;
+  --mp-accent: #0f766e;
+  --mp-accent-soft: rgba(15, 118, 110, 0.12);
+  --mp-accent-ink: #ffffff;
+  --mp-shadow: 0 18px 42px -18px rgba(15, 23, 42, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+/* 顶栏「音源 / 播放器」入口按钮 */
+#btnMusicSources {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+#btnMusicSources .mp-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--mp-ink-2);
+  opacity: 0.55;
+  transition: background 180ms ease, opacity 180ms ease;
+}
+#btnMusicSources.has-source .mp-dot {
+  background: var(--mp-accent);
+  opacity: 1;
+  box-shadow: 0 0 8px var(--mp-accent);
+}
+
+/* 歌曲列表行内轻巧试听按钮 */
+.mp-row-play {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin-right: 6px;
+  border-radius: 999px;
+  border: 1px solid var(--mp-border);
+  background: var(--mp-surface);
+  color: var(--mp-ink);
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+  vertical-align: middle;
+  transition: transform 150ms ease, background 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+.mp-row-play:hover {
+  transform: scale(1.06);
+  border-color: var(--mp-accent);
+  background: var(--mp-accent-soft);
+  color: var(--mp-accent);
+}
+/* 歌曲列表来源极简小徽章 */
+.mp-src-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.45;
+  vertical-align: middle;
+  border: 1px solid var(--mp-border);
+  background: var(--mp-surface);
+  color: var(--mp-ink-2);
+}
+.mp-src-tag[data-src="qq"] { border-color: rgba(34, 197, 94, 0.45); color: #4ade80; }
+.mp-src-tag[data-src="163"] { border-color: rgba(248, 113, 113, 0.45); color: #f87171; }
+.mp-src-tag[data-src="migu"] { border-color: rgba(244, 114, 182, 0.45); color: #f472b6; }
+.mp-src-tag[data-src="kugou"] { border-color: rgba(96, 165, 250, 0.45); color: #60a5fa; }
+.mp-src-tag[data-src="kuwo"] { border-color: rgba(251, 191, 36, 0.45); color: #fbbf24; }
+
+/* 音源弹窗 URL 导入行 */
+.mp-url-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.mp-url-input {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--mp-border);
+  background: var(--mp-bg);
+  color: var(--mp-ink);
+  font-size: 12px;
+  outline: none;
+}
+.mp-url-input:focus {
+  border-color: var(--mp-accent);
+}
+
+/* 歌曲操作列加宽不折行，避免 ▶ 与「制作」挤成两行 */
+.track-table .make {
+  width: auto !important;
+  min-width: 102px;
+  white-space: nowrap;
+}
+.track-table .make .mp-row-play.is-playing,
+.mp-row-play.is-playing {
+  border-color: var(--mp-accent) !important;
+  background: var(--mp-accent) !important;
+  color: var(--mp-accent-ink) !important;
+}
+
+/* 播放条展开时仅给非设计台内容区补底部留白，不挤压设计台 iframe 且不双重叠加 */
+body.mp-dock-open main:not(.studio-on) #albStage,
+body.mp-dock-open main:not(.studio-on) .content {
+  padding-bottom: 108px !important;
+}
+
+/* 歌单表头 / 专辑头部的「播放全部」融合按钮 */
+.track-head .mp-play-all-btn,
+.artist-info__actions .mp-play-all-btn,
+.mp-play-all-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--mp-accent) !important;
+  background: var(--mp-accent-soft) !important;
+  color: var(--mp-accent) !important;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 150ms ease, background 150ms ease, color 150ms ease;
+}
+.track-head .mp-play-all-btn:hover,
+.artist-info__actions .mp-play-all-btn:hover,
+.mp-play-all-btn:hover {
+  background: var(--mp-accent) !important;
+  color: var(--mp-accent-ink) !important;
+  transform: translateY(-1px);
+}
+
+/* 单曲制作页封面旁的「试听原曲」融合按钮 */
+.mp-maker-play {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 10px;
+  padding: 6px 13px;
+  border-radius: 999px;
+  border: 1px solid var(--mp-accent);
+  background: var(--mp-accent-soft);
+  color: var(--mp-accent);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  vertical-align: middle;
+  transition: background 150ms ease, color 150ms ease;
+}
+.mp-maker-play:hover,
+.mp-maker-play.is-playing {
+  background: var(--mp-accent);
+  color: var(--mp-accent-ink);
+}
+
+/* 顶部搜索联想单曲行右侧的轻巧 ▶ 试听按钮 */
+.mp-suggest-play {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin-left: 6px;
+  border-radius: 999px;
+  border: 1px solid var(--mp-border);
+  background: var(--mp-surface);
+  color: var(--mp-ink);
+  font-size: 10px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+.mp-suggest-play:hover,
+.mp-suggest-play.is-playing {
+  border-color: var(--mp-accent);
+  background: var(--mp-accent);
+  color: var(--mp-accent-ink);
+}
+
+/* 全局底部悬浮播放条 */
+.mp-dock {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  z-index: 1080;
+  width: min(820px, calc(100vw - 28px));
+  padding: 10px 14px;
+  border-radius: 20px;
+  border: 1px solid var(--mp-border);
+  background: var(--mp-bg);
+  backdrop-filter: blur(22px) saturate(1.5);
+  -webkit-backdrop-filter: blur(22px) saturate(1.5);
+  box-shadow: var(--mp-shadow);
+  color: var(--mp-ink);
+  display: grid;
+  grid-template-columns: minmax(180px, 240px) minmax(240px, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  transition: transform 240ms ease, opacity 220ms ease;
+}
+.mp-dock.is-collapsed {
+  display: none;
+}
+
+.mp-track {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.mp-cover {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  flex: none;
+  overflow: hidden;
+  background: radial-gradient(circle at 30% 30%, rgba(69, 227, 194, 0.3), rgba(15, 23, 42, 0.6));
+  border: 1px solid var(--mp-border);
+  display: grid;
+  place-items: center;
+  color: var(--mp-accent);
+  font-size: 18px;
+}
+.mp-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.mp-meta {
+  min-width: 0;
+}
+.mp-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mp-sub {
+  font-size: 11.5px;
+  color: var(--mp-ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 2px;
+}
+
+.mp-center {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.mp-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.mp-icon-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--mp-ink);
+  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+.mp-icon-btn:hover {
+  background: var(--mp-surface-hover);
+}
+.mp-icon-btn.is-active {
+  color: var(--mp-accent);
+  background: var(--mp-accent-soft);
+  border-color: var(--mp-accent);
+}
+.mp-play-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
+  border: 0;
+  background: var(--mp-accent);
+  color: var(--mp-accent-ink);
+  font-size: 14px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 6px 18px -6px var(--mp-accent);
+  transition: transform 150ms ease, filter 150ms ease;
+}
+.mp-play-btn:hover {
+  transform: scale(1.06);
+  filter: brightness(1.06);
+}
+
+.mp-progress-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--mp-ink-2);
+}
+.mp-seek {
+  flex: 1;
+  height: 4px;
+  accent-color: var(--mp-accent);
+  cursor: pointer;
+}
+
+.mp-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.mp-vol {
+  width: 72px;
+  height: 4px;
+  accent-color: var(--mp-accent);
+  cursor: pointer;
+}
+.mp-pill-btn {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--mp-border);
+  background: var(--mp-surface);
+  color: var(--mp-ink);
+  font-size: 11.5px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.mp-pill-btn:hover {
+  border-color: var(--mp-accent);
+  color: var(--mp-accent);
+}
+.mp-pill-btn.is-active {
+  background: var(--mp-accent-soft);
+  border-color: var(--mp-accent);
+  color: var(--mp-accent);
+}
+
+/* 收起后的右下角迷你旋转黑胶胶囊 */
+.mp-mini-pill {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 1080;
+  height: 46px;
+  padding: 5px 14px 5px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--mp-border);
+  background: var(--mp-bg);
+  backdrop-filter: blur(20px) saturate(1.5);
+  -webkit-backdrop-filter: blur(20px) saturate(1.5);
+  box-shadow: var(--mp-shadow);
+  color: var(--mp-ink);
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+}
+.mp-mini-pill[hidden] {
+  display: none !important;
+}
+.mp-mini-disc {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, #1e293b, #0f172a, #334155, #0f172a);
+  border: 2px solid var(--mp-accent);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  font-size: 13px;
+  color: var(--mp-accent);
+}
+.mp-mini-disc img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.mp-mini-pill.is-playing .mp-mini-disc {
+  animation: mpSpin 8s linear infinite;
+}
+@keyframes mpSpin {
+  to { transform: rotate(360deg); }
+}
+.mp-mini-text {
+  max-width: 150px;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 悬浮面板（歌词 / 队列） */
+.mp-popover {
+  position: fixed;
+  right: max(14px, calc(50% - 460px));
+  bottom: 92px;
+  z-index: 1085;
+  width: min(380px, calc(100vw - 28px));
+  max-height: 420px;
+  border-radius: 18px;
+  border: 1px solid var(--mp-border);
+  background: var(--mp-bg-strong);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  box-shadow: var(--mp-shadow);
+  color: var(--mp-ink);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.mp-popover[hidden] {
+  display: none !important;
+}
+.mp-popover__head {
+  padding: 12px 15px;
+  border-bottom: 1px solid var(--mp-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 600;
+}
+.mp-popover__body {
+  padding: 10px 14px;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.mp-lyric-line {
+  padding: 6px 4px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--mp-ink-2);
+  text-align: center;
+  transition: color 180ms ease, transform 180ms ease;
+  cursor: pointer;
+}
+.mp-lyric-line.is-active {
+  color: var(--mp-accent);
+  font-weight: 600;
+  transform: scale(1.03);
+}
+.mp-lyric-line small {
+  display: block;
+  font-size: 11.5px;
+  opacity: 0.78;
+}
+
+.mp-q-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.mp-q-item:hover {
+  background: var(--mp-surface);
+}
+.mp-q-item.is-current {
+  background: var(--mp-accent-soft);
+  color: var(--mp-accent);
+}
+.mp-q-item__info {
+  min-width: 0;
+  flex: 1;
+}
+.mp-q-item__info b {
+  display: block;
+  font-size: 12.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mp-q-item__info small {
+  display: block;
+  font-size: 11px;
+  color: var(--mp-ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 音源管理弹窗 */
+.mp-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 1250;
+  background: rgba(4, 7, 15, 0.72);
+  backdrop-filter: blur(12px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+.mp-modal[hidden] {
+  display: none !important;
+}
+.mp-modal__card {
+  width: min(640px, 100%);
+  max-height: min(82vh, 720px);
+  border-radius: 20px;
+  border: 1px solid var(--mp-border);
+  background: var(--mp-bg-strong);
+  color: var(--mp-ink);
+  box-shadow: var(--mp-shadow);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.mp-modal__head {
+  padding: 15px 20px;
+  border-bottom: 1px solid var(--mp-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.mp-modal__head h3 {
+  margin: 0;
+  font-size: 15px;
+}
+.mp-modal__body {
+  padding: 16px 20px 20px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.mp-section {
+  padding: 14px;
+  border-radius: 14px;
+  border: 1px solid var(--mp-border);
+  background: var(--mp-surface);
+}
+.mp-section h4 {
+  margin: 0 0 8px;
+  font-size: 13.5px;
+}
+.mp-section p {
+  margin: 0 0 10px;
+  font-size: 12px;
+  color: var(--mp-ink-2);
+  line-height: 1.55;
+}
+.mp-btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.mp-btn {
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--mp-border);
+  background: var(--mp-surface);
+  color: var(--mp-ink);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.mp-btn--primary {
+  border-color: var(--mp-accent);
+  background: var(--mp-accent);
+  color: var(--mp-accent-ink);
+  font-weight: 600;
+}
+.mp-src-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+.mp-src-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--mp-border);
+  background: var(--mp-bg);
+}
+.mp-src-item__meta {
+  min-width: 0;
+  flex: 1;
+}
+.mp-src-item__meta b {
+  font-size: 13px;
+  display: block;
+}
+.mp-src-item__meta small {
+  font-size: 11.5px;
+  color: var(--mp-ink-2);
+  display: block;
+  margin-top: 2px;
+}
+.mp-badge {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  margin-left: 6px;
+  background: var(--mp-accent-soft);
+  color: var(--mp-accent);
+}
+.mp-badge.is-err {
+  background: rgba(239, 68, 68, 0.16);
+  color: #f87171;
+}
+.mp-textarea {
+  width: 100%;
+  min-height: 92px;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid var(--mp-border);
+  background: var(--mp-bg);
+  color: var(--mp-ink);
+  font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace;
+  resize: vertical;
+  box-sizing: border-box;
+  margin-bottom: 8px;
+}
+.mp-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 92px;
+  transform: translateX(-50%);
+  z-index: 1300;
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: 1px solid var(--mp-border);
+  background: var(--mp-bg-strong);
+  color: var(--mp-ink);
+  font-size: 12.5px;
+  box-shadow: var(--mp-shadow);
+  pointer-events: none;
+}
+
+@media (max-width: 780px) {
+  .mp-dock {
+    grid-template-columns: 1fr auto;
+    gap: 10px;
+  }
+  .mp-center {
+    grid-column: 1 / -1;
+    order: 3;
+  }
+  .mp-vol {
+    display: none;
+  }
+  .mp-popover,
+  .mp-toast {
+    bottom: 140px;
+  }
+}

@@ -75,7 +75,7 @@ window.addEventListener('message',async e=>{
       files.push({name:'九视图商品图/'+name,blob});
       tellParent({type:'minicd-export-image',name,label,blob,...details});
     };
-    let coverWarning='';
+    const coverWarnings=[];
     if(includeBatchCover||coverAlbum){
       try{
         const {exportBatchCoverTile}=await import('./batch-cover-tile.js');
@@ -84,17 +84,21 @@ window.addEventListener('message',async e=>{
         if(includeBatchCover){
           tellParent({type:'minicd-batch-cover',blob:tile});
         }else{
-          const {exportSingleCoverPoster,SINGLE_COVER_LABEL}=await import('./batch-cover-overview.js');
+          const {exportSingleCoverPoster,SINGLE_COVER_LABEL,STUDIO_COVER_LABEL}=await import('./batch-cover-overview.js');
           const album={artist:coverAlbum.artist,album:coverAlbum.album||snapshot.title};
-          const blob=await exportSingleCoverPoster(album,tile,snapshot.watermark);
-          publishProduct('00-'+SINGLE_COVER_LABEL,SINGLE_COVER_LABEL,blob,{
-            detail:`正视图（封面） · ${PRODUCT_JPEG_SIZE} × ${PRODUCT_JPEG_SIZE}`,
-            downloadName:productJpegFilename(SINGLE_COVER_LABEL),
-          });
+          for(const [label,studio] of [[SINGLE_COVER_LABEL,false],[STUDIO_COVER_LABEL,true]]){
+            try{
+              const blob=await exportSingleCoverPoster(album,tile,snapshot.watermark,{studio});
+              publishProduct('00-'+label,label,blob,{
+                detail:`正视图（封面） · ${PRODUCT_JPEG_SIZE} × ${PRODUCT_JPEG_SIZE}`,
+                downloadName:productJpegFilename(label),
+              });
+            }catch(error){coverWarnings.push(`${label}未生成（${error.message}）`)}
+          }
         }
       }catch(error){
         if(includeBatchCover)tellParent({type:'minicd-batch-cover-error',message:error.message});
-        else coverWarning=`专辑封面商品图未生成（${error.message}）。其余商品图可一起下载。`;
+        else coverWarnings.push(`专辑封面商品图未生成（${error.message}）`);
       }
     }
     const size=PRODUCT_JPEG_SIZE;
@@ -120,7 +124,9 @@ window.addEventListener('message',async e=>{
     if(e.data.imagesOnly){tellParent({type:'minicd-export-done'});return}
     tellParent({type:'minicd-export-progress',message:batchNo?'正在合并批量素材和当前专辑商品图…':'正在合并原有素材和商品图…'});
     const response=await fetch('/api/design/zip?jid='+encodeURIComponent(workbenchJid));if(!response.ok)throw Error('原有素材包获取失败，请稍后重试');
-    const zip=await createZip(files,await response.blob());tellParent({type:'minicd-export-done',name:`${fileName()}-素材和商品图.zip`,blob:zip,warning:coverWarning});
+    const zip=await createZip(files,await response.blob());
+    const warning=coverWarnings.length?coverWarnings.join('；')+'。其余商品图可一起下载。':'';
+    tellParent({type:'minicd-export-done',name:`${fileName()}-素材和商品图.zip`,blob:zip,warning});
   }catch(error){tellParent({type:'minicd-export-error',message:'生成失败：'+error.message})}finally{await prepareProjectAssets(state.assets);batchExporting=false}
 });
 const workbenchSlots={front:'封面',back:'封底',inside:'封面背面',tray:'内盘底',disc:'盘面',sideR:'右侧封',sideL:'左侧封',sideLB:'左侧封背面'};

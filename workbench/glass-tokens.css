@@ -1,0 +1,87 @@
+/* ==========================================================================
+   拾音工坊 · 全站唯一共享光学玻璃设计令牌（Single Source of Truth）
+   被主工作台（/）、设计台（/design）、九视图样机（/mini-mockup/）、
+   3D 外壳预览（/mini3d/）及所有弹窗/抽屉共同沿用。
+   ========================================================================== */
+
+:root {
+  /* --- 浅色主题：冰霜琉璃（Frosted Crystal Light）--- */
+  --g-bg: #eef2f7;
+  --g-surface: rgba(255, 255, 255, 0.62);
+  --g-surface-strong: rgba(255, 255, 255, 0.84);
+  --g-surface-soft: rgba(255, 255, 255, 0.46);
+  --g-surface-hover: rgba(255, 255, 255, 0.90);
+  --g-island: rgba(255, 255, 255, 0.76);
+  --g-stage-bg: radial-gradient(circle at 50% 35%, rgba(255, 255, 255, 0.88), rgba(226, 232, 240, 0.68));
+  --g-border: rgba(16, 24, 40, 0.09);
+  --g-border-strong: rgba(16, 24, 40, 0.16);
+  --g-specular: rgba(255, 255, 255, 0.92);
+  --g-ink: #0f172a;
+  --g-ink-2: #334155;
+  --g-ink-3: #64748b;
+  --g-accent: #0d9488;
+  --g-accent-soft: rgba(13, 148, 136, 0.12);
+  --g-accent-border: rgba(13, 148, 136, 0.36);
+  --g-accent-ink: #ffffff;
+  --g-danger: #be123c;
+  --g-danger-soft: rgba(190, 18, 60, 0.10);
+  --g-shadow-island: 0 12px 36px -14px rgba(15, 23, 42, 0.18), 0 1px 2px rgba(15, 23, 42, 0.06);
+  --g-shadow-md: 0 18px 42px -22px rgba(15, 23, 42, 0.22);
+  --g-shadow-lg: 0 32px 72px -28px rgba(15, 23, 42, 0.30);
+  --g-blur: blur(22px) saturate(175%);
+  --g-blur-heavy: blur(32px) saturate(190%);
+  --g-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --g-spring: cubic-bezier(0.16, 1, 0.3, 1);
+  --g-r-sm: 10px;
+  --g-r-md: 14px;
+  --g-r-lg: 18px;
+  --g-r-xl: 22px;
+  --g-font-sans: "Inter", "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --g-font-serif: "Noto Serif SC", "Songti SC", Georgia, serif;
+  --g-font-mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+}
+
+html[data-theme="dark"] {
+  /* --- 深色主题：黑曜光学琉璃（Obsidian Spatial Glass）--- */
+  --g-bg: #05070c;
+  --g-surface: rgba(18, 22, 32, 0.56);
+  --g-surface-strong: rgba(20, 25, 37, 0.80);
+  --g-surface-soft: rgba(255, 255, 255, 0.048);
+  --g-surface-hover: rgba(255, 255, 255, 0.095);
+  --g-island: rgba(14, 18, 28, 0.70);
+  --g-stage-bg: radial-gradient(circle at 50% 30%, rgba(28, 36, 52, 0.74), rgba(9, 12, 19, 0.94));
+  --g-border: rgba(255, 255, 255, 0.09);
+  --g-border-strong: rgba(255, 255, 255, 0.18);
+  --g-specular: rgba(255, 255, 255, 0.20);
+  --g-ink: #f1f5fa;
+  --g-ink-2: #c4cfdf;
+  --g-ink-3: #8391a8;
+  --g-accent: #45e3c2;
+  --g-accent-soft: rgba(69, 227, 194, 0.14);
+  --g-accent-border: rgba(69, 227, 194, 0.42);
+  --g-accent-ink: #041915;
+  --g-danger: #fb7185;
+  --g-danger-soft: rgba(251, 113, 133, 0.14);
+  --g-shadow-island: 0 18px 48px -16px rgba(0, 0, 0, 0.72), 0 1px 0 rgba(255, 255, 255, 0.06);
+  --g-shadow-md: 0 22px 52px -20px rgba(0, 0, 0, 0.66);
+  --g-shadow-lg: 0 36px 84px -26px rgba(0, 0, 0, 0.82);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --g-surface: #ffffff;
+    --g-surface-strong: #ffffff;
+    --g-surface-soft: #f1f5f9;
+    --g-island: #ffffff;
+    --g-blur: none;
+    --g-blur-heavy: none;
+  }
+  html[data-theme="dark"] {
+    --g-surface: #121620;
+    --g-surface-strong: #171c28;
+    --g-surface-soft: #1b2230;
+    --g-island: #151a26;
+    --g-blur: none;
+    --g-blur-heavy: none;
+  }
+}
