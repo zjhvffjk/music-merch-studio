@@ -151,6 +151,9 @@ label.field{display:block;margin:11px 0 0;font-size:12.5px;color:var(--muted)}
 .aiEls summary::before{content:"▸";font-size:10px;transition:transform .12s}
 .aiEls[open] summary::before{transform:rotate(90deg)}
 .aiEls summary b{font-weight:600;color:var(--ink)}
+.aiEls summary .aiElsAct{font-size:11px;line-height:1.7;padding:0 7px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--muted);cursor:pointer}
+.aiEls summary .aiElsAct:hover{border-color:#b4553c;color:#b4553c}
+.aiEls summary .aiElsAct.off{background:#f7ece8;border-color:#b4553c;color:#b4553c}
 .aiEls .elGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:1px 8px;margin-top:6px}
 .aiEls .elRow{display:flex;align-items:center;gap:5px;font-size:11.5px;color:var(--muted);cursor:pointer;line-height:1.8}
 .aiEls .elRow input{margin:0;accent-color:#7d8f6a}
@@ -1448,10 +1451,23 @@ function elSummaryText(slot){
   const boxes=[...slot.querySelectorAll('.aiEls input[data-el]')];
   // 只有「本来开着、被用户关掉」的才算去掉；本来就没开的项（如封面背面的压暗）
   // 不算，否则一上传就显示「已去掉 XX」，让人以为是坏掉了。
-  const offs=boxes.filter(c=>!c.checked && c.dataset.def!=='0')
-                  .map(c=>c.nextElementSibling.textContent);
+  const defaults=boxes.filter(c=>c.dataset.def!=='0');
+  const offs=defaults.filter(c=>!c.checked).map(c=>c.nextElementSibling.textContent);
   if(!offs.length)return '全部保留';
+  if(offs.length===defaults.length)return '全部不印';
   return '已去掉 '+offs.join('、');
+}
+// 一键全部不印：取消所有勾选（＝全部不印），并折叠隐藏功能区。效果与手动逐个取消完全一致。
+function uncheckAllElements(slot){
+  slot.querySelectorAll('.aiEls input[data-el]').forEach(cb=>{cb.checked=false;});
+  const det=slot.querySelector('.aiEls');if(det)det.open=false;   // 全部不印时把下方功能区折叠收起
+  syncElSummary(slot);queuePreview();
+}
+// 全部恢复：还原默认勾选，并展开功能区让用户重新看到可选项。
+function checkAllElements(slot){
+  resetElements(slot);
+  const det=slot.querySelector('.aiEls');if(det)det.open=true;    // 恢复勾选时展开功能区
+  queuePreview();
 }
 function syncElSummary(slot){
   const box=slot.querySelector('.aiEls');if(!box)return;
@@ -1467,12 +1483,17 @@ document.querySelectorAll('.aiSlot').forEach(slot=>{
   if(!spec)return;                       // ② 封面正面本来就不叠程序文字
   const det=document.createElement('details');
   det.className='aiEls';
-  det.innerHTML='<summary><b>全部保留</b><span>点开可逐项去掉（取消＝不印）</span></summary>'+
+  det.innerHTML='<summary><b>全部保留</b><span>点开可逐项设置</span>'+
+    '<button type="button" class="aiElsAct allOff" title="一键取消下面所有勾选，等于这些文字功能全部不印">一键全部不印</button>'+
+    '<button type="button" class="aiElsAct allOn" title="恢复全部勾选">全部恢复</button></summary>'+
     '<div class="elGrid">'+spec.map(([k,label,on])=>
       `<label class="elRow"><input type="checkbox" data-el="${k}" data-def="${on===false?'0':'1'}"${on===false?'':' checked'}><span>${label}</span></label>`).join('')+'</div>'+
-    '<p class="note">若你上传的实拍图上已经印了曲目/条码，把同名项取消勾选，就不会重影。想改这一面文字的颜色、字号或字体，用页面顶部的「文字」工具条。</p>';
+    '<p class="note">「一键全部不印」＝把所有项取消勾选，这一面就只留你的底图、不叠任何程序文字。「全部恢复」可一次还原。只想去掉某一项就单独取消对应勾选。若实拍图上已印了曲目/条码，把同名项取消勾选就不会重影。想改文字颜色、字号或字体，用页面顶部的「文字」工具条。</p>';
   slot.appendChild(det);
   det.querySelectorAll('input[data-el]').forEach(cb=>cb.onchange=()=>{syncElSummary(slot);queuePreview();});
+  // 两个一键按钮在 <summary> 内，必须阻止默认行为，否则点击会连带把 <details> 折叠起来。
+  det.querySelector('.allOff').onclick=(e)=>{e.preventDefault();e.stopPropagation();uncheckAllElements(slot);};
+  det.querySelector('.allOn').onclick=(e)=>{e.preventDefault();e.stopPropagation();checkAllElements(slot);};
 });
 function collectElements(){
   const out={};
@@ -1498,10 +1519,12 @@ document.querySelectorAll('.aiSlot').forEach(slot=>{
     try{
       const r=await fetch('/api/upload?name='+encodeURIComponent(f.name),{method:'POST',body:await f.arrayBuffer()});
       const d=await r.json();if(!r.ok)throw Error(d.error||'上传失败');
-      ai[key]=d.upload;slot.querySelector('.st').textContent='已上传 '+d.size+'（当底图用，文字层见下方）';
+      ai[key]=d.upload;slot.querySelector('.st').textContent='已上传 '+d.size+'（默认不叠文字，想要再加请展开下方设置）';
       slot.querySelector('.clr').hidden=false;
       const det=slot.querySelector('.aiEls');
-      if(det){det.open=true;resetElements(slot);}
+      // 自定义上传后默认就是「全部不印」：所有文字项不勾选并折叠功能区，
+      // 用户想要哪些文字，再点「全部恢复」或展开后自行勾选。
+      if(det)uncheckAllElements(slot);
       queuePreview();
     }catch(e){slot.querySelector('.st').textContent='上传失败：'+e.message;slot.querySelector('.pv').hidden=true;}
   };
