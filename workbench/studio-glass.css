@@ -3475,3 +3475,39 @@ html[data-theme="warm"] .glass-stage-vignette { background: transparent; }
 #workbenchThemes button[aria-pressed="true"] { background: var(--g-accent-soft); font-weight: 700; }
 
 html[data-theme="mist"] .home-start-actions button { color: var(--g-accent-ink); }
+
+@media (max-width: 600px) {
+  .bar .acts {
+    order: 4;
+    flex: 1 0 100%;
+    min-width: 0;
+    margin: 0 !important;
+    flex-wrap: wrap !important;
+    justify-content: flex-start;
+    gap: 2px !important;
+  }
+  .bar .acts .btn { min-height: 36px; padding-inline: 7px !important; }
+  .global-search input { min-height: 42px; font-size: 16px !important; }
+  main { min-width: 0; }
+  html body main.studio-on { height: 100dvh; overflow: hidden; }
+  main.studio-on:has(#dwWrap.on) .bar { display: none !important; }
+  body:has(main.studio-on) #mpMiniPill { display: none !important; }
+  .dwWrap { padding: 0; min-width: 0; }
+  .dwWrap iframe { min-width: 0; border: 0; border-radius: 0; }
+  .spatial-hero-head,
+  .spatial-bento { max-width: 100%; }
+  .coverflow-dock { min-width: 0; max-width: 100%; }
+  .bar .acts #btnTheme { min-width: 36px; }
+  .bar .acts #btnHome, .bar .acts #productWatermarkButton, .bar .acts #btnTheme, .home-start-actions button { display: none !important; }
+  .bar .acts #btnTheme span, .global-search__kbd { display: none; }
+  .discover-home .spatial-hero-head { padding: 0 0 8px; }
+  html body .discover-home .discover-home__eyebrow, .discover-home .spatial-hero-specs { display: none !important; }
+  html body .discover-home h2 { font-size: 26px !important; line-height: 1.2 !important; text-wrap: balance; }
+  .discover-home h2 br { display: initial; }
+  .coverflow-arena { height: 236px; margin-bottom: 4px; overflow: hidden; }
+  .coverflow-arena::after { width: 100%; }
+  .cf-real-shell { width: 100%; height: 100%; }
+  .cf-slide:not(.is-active) { visibility: hidden; }
+  .coverflow-dock { padding: 10px; }
+  #workbenchThemes { top: 126px; }
+}

@@ -857,3 +857,47 @@ html[data-theme="mist"] .mods button.on {
   background: #fff !important;
   box-shadow: inset 0 -2px var(--g-accent) !important;
 }
+
+#mobileDesignTools { display: none; }
+
+@media (max-width: 600px) {
+  #mobileDesignTools:not([hidden]) { display: inline-flex; align-items: center; min-height: 36px; order: 2; }
+  #editorRibbon:not(.mobile-expanded) { display: none !important; }
+  #resCard #legend { display: none; }
+  #stage .stageRow { cursor: pointer; }
+  .top, body.embed .top { padding-inline: 8px !important; gap: 4px !important; }
+  .mods, body.embed .mods { max-width: 100%; }
+  .mods button { padding-inline: clamp(5px, 2vw, 12px) !important; min-height: 36px; }
+  .top .back { min-height: 36px; display: inline-flex; align-items: center; }
+  .editorRibbon .ribbonTabs, .editorRibbon .ribbonPanel.on {
+    max-width: 100%;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+  }
+  .ribbonTabs button { flex: 0 0 auto; }
+  .editorRibbon #spineEditorDock { flex-wrap: nowrap !important; width: max-content !important; }
+  .studio, body.embed .studio { padding-inline: 8px !important; }
+  .studio > main, .mod, .card, #batchDesign, #batchDesignFrames { min-width: 0; }
+  #batchDesignSelect, #batchMockupPick select, #batchPrintSelect { max-width: 100%; }
+  #batchDesignStatus:not(:empty) { display: block; margin: 6px 0 0 !important; }
+  #stage { padding: 16px !important; min-height: 0 !important; }
+  #stage .stageCanvas { width: 100%; zoom: 1; }
+  #stage .stageRow { flex-direction: column; align-items: flex-start; gap: 8px; }
+  #stage .stageRow .swrap { max-width: calc(100% - 24px); height: auto; aspect-ratio: var(--part-ratio); }
+  #batchDesignFrames iframe { height: max(540px, calc(100dvh - 140px)) !important; }
+  #mockupFrame { height: max(540px, calc(100dvh - 115px)) !important; }
+  .zoomBody { min-width: 0; }
+  #histNote { font-size: 12px; line-height: 1.55; }
+  #histNote b { display: inline; }
+  #mod-design > #resCard { order: -1; }
+  #mod-design > #resCard .stageRow .slab { width: auto; }
+  #mod-design > .card { width: 100%; max-width: 100%; }
+  #resCard > .head { display: grid !important; grid-template-columns: auto 1fr; gap: 8px; }
+  #resCard .head h2, #resCard .head #previewState { grid-column: 1 / -1; }
+  #resCard .head .sw { justify-self: end; }
+  #resCard .head > * { min-width: 0; }
+  #resCard .head > div { flex-wrap: wrap; max-width: 100%; }
+  #resCard .body { padding-inline: 10px !important; }
+  #resCard .legend { max-width: 100%; flex-wrap: wrap; }
+  .editorRibbon .ribbonTabs, .editorRibbon .ribbonPanel.on { position: relative; }
+}

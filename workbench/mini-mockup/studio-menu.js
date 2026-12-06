@@ -67,7 +67,7 @@
       `<nav aria-label="工作台导览">${entries.map(([id, icon, name, status]) =>
         `<button type="button" class="studio-menu-item ${id === 'dress' ? 'is-featured' : ''}" data-menu="${id}"><i aria-hidden="true">${icon}</i><span>${name}</span><small>${status}</small></button>`
       ).join('')}</nav>` +
-      `<footer class="studio-drawer-foot"><button type="button" data-watermark>${SVG.watermark}<span>商品图水印</span></button><button type="button" data-theme>${SVG.theme}<span>切换明暗</span></button></footer>`;
+      `<footer class="studio-drawer-foot"><button type="button" data-watermark>${SVG.watermark}<span>商品图水印</span></button><button type="button" data-theme>${SVG.theme}<span>工作台主题</span></button></footer>`;
 
     body.querySelectorAll('[data-menu]').forEach(button => {
       button.onclick = () => {
@@ -87,7 +87,8 @@
       document.querySelector('#productWatermarkButton')?.click();
     };
     body.querySelector('[data-theme]').onclick = () => {
-      document.querySelector('#btnTheme')?.click();
+      view.close();
+      document.querySelector('#workbenchThemes')?.showPopover();
     };
   }
 

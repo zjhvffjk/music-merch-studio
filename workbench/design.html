@@ -341,6 +341,7 @@ body.mockup-mode .studio,body.embed.mockup-mode .studio{display:block;max-width:
     <button id="btnMini3d" data-mod="mockup" type="button" title="查看九视图商品图样机">九视图样机</button>
     <button data-mod="export">导出</button>
   </nav>
+  <button type="button" class="plain sm" id="mobileDesignTools" aria-controls="editorRibbon" aria-expanded="false">编辑工具</button>
   <div class="editorRibbon" id="editorRibbon" aria-label="设计工具栏">
     <div class="ribbonTabs" role="tablist"><button type="button" class="on" data-ribbon-tab="side">文字</button><button type="button" data-ribbon-tab="layout">排版</button><button type="button" data-ribbon-tab="font">字体</button><button type="button" data-ribbon-tab="object">对象</button><button type="button" data-ribbon-tab="view">预览</button><button type="button" id="btnProjectDataTab">资料</button><button type="button" id="btnStructureTab">结构</button><button type="button" id="btnRecentTab">最近</button></div>
     <div class="ribbonPanel" data-ribbon-panel="object"><div class="ribbonDock ribbonObjects"><b>编辑对象</b><div class="ribbonObjectButtons"><button type="button" data-canvas-part="disc">① 盘面</button><button type="button" data-canvas-part="booklet">② 封面</button><button type="button" data-canvas-part="sleeve">③ 封底条</button></div></div></div>
@@ -353,7 +354,7 @@ body.mockup-mode .studio,body.embed.mockup-mode .studio{display:block;max-width:
   <a href="/" class="back" id="backLnk">← 音乐卡片工坊</a>
 </header>
 <div id="error" class="alert" hidden></div>
-<div id="histNote" class="hist" hidden></div>
+<details id="histNote" class="hist" hidden><summary>历史项目</summary><div id="histNoteBody"></div></details>
 
 <div class="studio">
   <!-- ==================== 左栏 ==================== -->
@@ -968,6 +969,7 @@ function showMod(name){
   ['design','print','export','mockup'].forEach(m=>{ $('#mod-'+m).hidden = (m!==name); });
   document.body.classList.toggle('mockup-mode',name==='mockup');document.body.classList.toggle('hide-insp',name!=='design');document.body.classList.toggle('batch-design',name==='design'&&q.get('batch')==='1');
   const ribbon=$('#editorRibbon');if(ribbon)ribbon.hidden=(name!=='design');
+  $('#mobileDesignTools').hidden=name!=='design';
   if(name==='export')queueMockupPreparation(0);
   if(name==='export'&&LAST?.batchKey&&batchProductsDirty){batchProductsDirty=false;setTimeout(generateAllBatchProducts,600)}
 }
@@ -1113,7 +1115,7 @@ function renderRail(){
 function stageHTML(){
   const P=SPEC.parts, bl=(SPEC.print&&SPEC.print.bleedMm)||3;
   const folds=P.sleeve.folds||[];
-  const wrap=(cls,w,h,inner)=>`<div class="swrap ${cls}" style="--w:${w}mm;--h:${h}mm;--bl:${bl}mm">
+  const wrap=(cls,w,h,inner)=>`<div class="swrap ${cls}" style="--w:${w}mm;--h:${h}mm;--bl:${bl}mm;--part-ratio:${w}/${h}">
       <i class="g bleed"></i><i class="g safe"></i>${inner}</div>`;
   return `<div class="stageCanvas">
   <div class="stageRow" data-part="disc">
@@ -1243,7 +1245,22 @@ function closePreviewZoom(){$('#previewModal').hidden=true;const b=$('#zoomBody'
 $('#btnZoomPreview').onclick=()=>openPreviewZoom();
 $('#btnCloseZoom').onclick=closePreviewZoom;
 $('#previewModal').onclick=e=>{if(e.target===$('#previewModal'))closePreviewZoom()};
-$('#stage').onclick=e=>{const row=e.target.closest('.stageRow');if(row)openPreviewZoom(row.dataset.part)};
+const mobileDesignMedia=matchMedia('(max-width: 600px)');
+const mobileDesignTools=$('#mobileDesignTools');
+function setMobileDesignTools(open){
+  mobileDesignTools.setAttribute('aria-expanded',String(open));
+  $('#editorRibbon').classList.toggle('mobile-expanded',open);
+}
+mobileDesignTools.onclick=()=>setMobileDesignTools(mobileDesignTools.getAttribute('aria-expanded')!=='true');
+$('#stage').onclick=e=>{
+  const row=e.target.closest('.stageRow');
+  if(!row)return;
+  if(!mobileDesignMedia.matches){openPreviewZoom(row.dataset.part);return;}
+  const target=CANVAS_PART_TARGET[row.dataset.part];
+  if(target){setRibbonTab('side');setTextTarget(target);}
+  setMobileDesignTools(true);
+  $('#editorRibbon').scrollIntoView({block:'nearest'});
+};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#previewModal').hidden)closePreviewZoom()});
 
 /* ---------------- 预览：先套入当前封面，正式生成才落盘 ----------------
@@ -1997,7 +2014,9 @@ async function loadProject(jid){
   const note = $('#histNote');
   if(note){
     note.hidden = false;
-    note.innerHTML = '正在回看历史项目 <b>' + esc(jid) + '</b>'
+    note.querySelector('summary').textContent='历史项目 · '+jid;
+    note.open=!mobileDesignMedia.matches;
+    $('#histNoteBody').innerHTML = '正在回看历史项目 <b>' + esc(jid) + '</b>'
       + '（' + esc(String(m.created || '时间未知')) + '）· 下面三件套与打印件都是'
       + '<b>当时生成的成果</b>，没有重跑。'
       + (PIC ? '要改就点「生成三件套」按新参数重出（会另存成一个新任务）。'

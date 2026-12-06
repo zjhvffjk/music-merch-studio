@@ -500,7 +500,7 @@
     const h2 = hero.querySelector('h2');
     const desc = hero.querySelector('p');
     if (eyebrow) eyebrow.textContent = 'FOLD RECORD WORKS · 实体音乐周边工作台';
-    if (h2) h2.innerHTML = '将一段旋律，装进透明晶体。';
+    if (h2) h2.innerHTML = '将一段旋律，<br>装进透明晶体。';
 
     const head = document.createElement('div');
     head.className = 'spatial-hero-head';
