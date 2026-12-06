@@ -41,6 +41,44 @@
   --g-font-mono: ui-monospace, "Cascadia Code", Consolas, monospace;
 }
 
+html[data-theme="mist"] {
+  --g-bg: #dce6ee;
+  --g-surface: #edf2f5;
+  --g-surface-strong: #fafbfc;
+  --g-surface-soft: #e4ecf1;
+  --g-surface-hover: #f5f7f9;
+  --g-island: #f7f9fa;
+  --g-ink: #233342;
+  --g-ink-2: #405469;
+  --g-ink-3: #52667a;
+  --g-accent: #80374c;
+  --g-accent-soft: #f3e6ea;
+  --g-accent-border: #b48693;
+  --g-accent-ink: #ffffff;
+  --g-border: #ccd6dd;
+  --g-border-strong: #aebdc8;
+  --g-stage-bg: #e1e9ee;
+}
+
+html[data-theme="warm"] {
+  --g-bg: #f8f5ee;
+  --g-surface: #f6f5f2;
+  --g-surface-strong: #ffffff;
+  --g-surface-soft: #f6f5f2;
+  --g-island: #f8f5ee;
+  --g-surface-hover: #f7ebd0;
+  --g-accent: #d85e36;
+  --g-accent-soft: #f4e9e2;
+  --g-accent-border: #d85e36;
+  --g-accent-ink: #fffdf8;
+  --g-stage-bg: #f0efeb;
+  --g-ink: #282b29;
+  --g-ink-2: #484c48;
+  --g-ink-3: #64685f;
+  --g-border: rgba(56, 55, 47, .12);
+  --g-border-strong: rgba(56, 55, 47, .22);
+}
+
 html[data-theme="dark"] {
   /* --- 深色主题：黑曜光学琉璃（Obsidian Spatial Glass）--- */
   --g-bg: #05070c;

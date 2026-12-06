@@ -217,3 +217,13 @@ dialog select { background: var(--g-surface-soft) !important; color: var(--g-ink
 ::-webkit-scrollbar { width: 7px; height: 7px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: var(--g-border-strong); border-radius: 999px; }
+
+html:is([data-theme="warm"], [data-theme="mist"]) body { background: var(--g-bg) !important; }
+
+html:is([data-theme="warm"], [data-theme="mist"]) .topbar,
+html:is([data-theme="warm"], [data-theme="mist"]) .statusbar { background: var(--g-surface) !important; }
+html:is([data-theme="warm"], [data-theme="mist"]) .view-button.active { color: var(--g-accent) !important; }
+html:is([data-theme="warm"], [data-theme="mist"]) .view-button.active .view-image {
+  border-color: var(--g-accent) !important;
+  box-shadow: none;
+}

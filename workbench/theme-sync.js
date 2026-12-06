@@ -2,9 +2,10 @@
 (() => {
   'use strict';
   const root = document.documentElement;
+  const normalize = theme => theme === 'amber' ? 'warm' : (['warm', 'light', 'mist'].includes(theme) ? theme : 'dark');
   const readTheme = () => {
     try {
-      return localStorage.getItem('wb-theme') === 'light' ? 'light' : 'dark';
+      return normalize(localStorage.getItem('wb-theme'));
     } catch (_) {
       return 'dark';
     }
@@ -24,7 +25,7 @@
     } catch (_) {}
   };
   const apply = theme => {
-    const next = theme === 'light' ? 'light' : 'dark';
+    const next = normalize(theme);
     if (root.getAttribute('data-theme') !== next) {
       root.setAttribute('data-theme', next);
     }

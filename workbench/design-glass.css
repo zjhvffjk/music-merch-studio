@@ -57,6 +57,10 @@ body {
   font-family: var(--g-font-sans) !important;
 }
 
+html:not([data-theme="dark"]) body {
+  background: #f4f2ec !important;
+}
+
 a { color: var(--dg-accent); }
 
 /* ---------- 1. 轻薄悬浮液态玻璃主栏 + 紧凑工具带 ---------- */
@@ -108,6 +112,26 @@ body.embed .mods {
   color: var(--dg-accent-ink) !important;
   font-weight: 600 !important;
   box-shadow: none !important;
+}
+
+html[data-theme="warm"] body.embed .top {
+  background: rgba(255, 255, 255, .94) !important;
+  border-bottom-color: #e4e6eb !important;
+}
+html[data-theme="warm"] .mods {
+  background: #f1f2f5 !important;
+  border-color: #e4e6eb !important;
+  border-radius: 10px !important;
+}
+html[data-theme="warm"] .mods button {
+  color: #5f6672 !important;
+  font-weight: 600 !important;
+  border-radius: 7px !important;
+}
+html[data-theme="warm"] .mods button.on {
+  background: #fff !important;
+  color: #c8102e !important;
+  box-shadow: 0 1px 3px rgba(20, 25, 40, .10) !important;
 }
 
 .top .back,
@@ -825,4 +849,11 @@ body.batch-design .mod#mod-design:not([hidden]) {
     flex-direction: column !important;
     gap: 16px !important;
   }
+}
+
+html:is([data-theme="warm"], [data-theme="mist"]) body { background: var(--g-bg) !important; }
+html[data-theme="mist"] .mods button.on {
+  color: var(--g-accent) !important;
+  background: #fff !important;
+  box-shadow: inset 0 -2px var(--g-accent) !important;
 }

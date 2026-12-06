@@ -946,37 +946,42 @@ def build_job(data):
                                         ai_elements=_ai_elements(data))
     finally:
         TYPO.reset_font_overrides(font_token)
-    disc.save(str(d / "part-disc.png"))
-    fold.save(str(d / "part-cover.png"))
-    strip.save(str(d / "part-strip.png"))
+    disc.save(str(d / "part-disc.png"), compress_level=1)
+    fold.save(str(d / "part-cover.png"), compress_level=1)
+    strip.save(str(d / "part-strip.png"), compress_level=1)
 
     # ---- 实体专辑素材拆件（用户素材库命名约定，2026-10-28 拍板）----
     # 封面折件 = [封面背面 | 封面]，封底条 = [右侧封|封底|左侧封|左侧封背面|内盘底]。
     # 按段裁开存成 8 张独立 PNG，右侧封与左侧封各自导出，避免遗漏上传的素材。
     split_files = _split_part_images(fold, strip, disc)
     for name, im in split_files.items():
-        im.save(str(d / name))
+        if im is disc:
+            shutil.copyfile(d / "part-disc.png", d / name)
+        else:
+            im.save(str(d / name), compress_level=1)
 
     # 1:1 总览
     sheet_path = str(d / "★版面总览-1比1.png")
     rendered = {"rendered_disc": (disc, False), "rendered_fold": (fold, False),
                 "rendered_strip": (strip, False)}
+    page_im, _, prepared = MC.build_page({"cover": (cover, False), **rendered}, DPI, "a4l", 1,
+                                         artist, album, D, tracks, 0, company)
     MS.build_sheet(cover, album, artist, D, tracks, company, sheet_path, SHEET_DPI,
-                   png=True, rendered_parts=rendered)
-
-    # A4 打印参考页（程序衍生结构；与三件套同源引擎，无 AI 覆盖时完全一致）
-    page_im, sets, _prev = MC.build_page({"cover": (cover, False), **rendered}, DPI, "a4l", 1,
-                                          artist, album, D, tracks, 0, company)
-    page_im.save(str(d / "打印拼版-A4.png"), dpi=(DPI, DPI))
+                   png=True, rendered_parts=rendered, prepared_parts=prepared if DPI == SHEET_DPI else None)
+    page_im.save(str(d / "打印拼版-A4.png"), dpi=(DPI, DPI), compress_level=1)
     page_im.save(str(d / "打印拼版-A4.pdf"), "PDF", resolution=DPI)
+    page_im.close()
 
     # 实体专辑打印拼版（默认版式）：竖版 7套/页（封面折件+封底条，无盘面）+ 盘面单独页
     p7 = MC.build_page_portrait7(fold, strip, DPI, artist, album, sets=7)
-    p7.save(str(d / "打印拼版-A4竖版7套.png"), dpi=(DPI, DPI), compress_level=3)
+    p7.save(str(d / "打印拼版-A4竖版7套.png"), dpi=(DPI, DPI), compress_level=1)
     p7.save(str(d / "打印拼版-A4竖版7套.pdf"), "PDF", resolution=DPI)
+    p7.close()
     dpage = MC.build_disc_page(disc, DPI, artist, album)
-    dpage.save(str(d / "盘面拼版-A4.png"), dpi=(DPI, DPI))
+    dpage.save(str(d / "盘面拼版-A4.png"), dpi=(DPI, DPI), compress_level=1)
     dpage.save(str(d / "盘面拼版-A4.pdf"), "PDF", resolution=DPI)
+
+    dpage.close()
 
     notes = DP.design_notes(D, album, artist, tracks, has_lyrics=False)
     meta = {

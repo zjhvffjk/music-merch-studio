@@ -3459,3 +3459,19 @@ html[data-theme="dark"] .sm-ex-thumb {
   object-fit: contain;
   display: block;
 }
+
+html:is([data-theme="warm"], [data-theme="mist"]) body #glassFluidCanvas { opacity: .12; }
+html[data-theme="warm"] .glass-stage-vignette { background: transparent; }
+#workbenchThemes {
+  position: fixed; inset: 68px max(18px, 4vw) auto auto; margin: 0;
+  padding: 5px; width: 124px; background: var(--g-surface-strong);
+  border: 1px solid var(--g-border-strong); border-radius: 12px; box-shadow: var(--g-shadow-md);
+}
+#workbenchThemes button {
+  display: block; width: 100%; padding: 8px 12px; text-align: left;
+  border: 0; border-radius: 7px; background: transparent; color: var(--g-ink); cursor: pointer;
+}
+#workbenchThemes button:hover { background: var(--g-surface-soft); }
+#workbenchThemes button[aria-pressed="true"] { background: var(--g-accent-soft); font-weight: 700; }
+
+html[data-theme="mist"] .home-start-actions button { color: var(--g-accent-ink); }

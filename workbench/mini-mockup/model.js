@@ -59,7 +59,7 @@ export function validQuad(q){if(!Array.isArray(q)||q.length!==4||!q.every(p=>Arr
 export function sanitizeState(data){
  if(!data||data.version!==1||!data.assets)throw Error('这不是有效的 Mini CD 项目文件');
  const st=initialState();st.syncRevision=typeof data.syncRevision==='string'?data.syncRevision:'';st.assemblyVersion=data.assemblyVersion===1?1:0;st.title=String(data.title||st.title).slice(0,60);st.view=Number.isInteger(data.view)&&data.view>=0&&data.view<views.length&&!views[data.view].hidden?data.view:0;st.selected=surfaces.some(s=>s.id===data.selected)?data.selected:'front';
- for(const key of ['showDesign','lighting','discVisible'])if(typeof data[key]==='boolean')st[key]=data[key];if(['#ffffff','#f0efec','#e8edf0'].includes(data.background))st.background=data.background;
+ for(const key of ['showDesign','lighting','discVisible'])if(typeof data[key]==='boolean')st[key]=data[key];if(['#ffffff','#f6e8c8','#f0efec','#e8edf0'].includes(data.background))st.background=data.background;
  for(const s of surfaces){const a=data.assets[s.id];if(!a)continue;const t=st.assets[s.id];if(typeof a.src==='string'&&/^data:image\/(png|jpeg|webp);base64,/.test(a.src)&&a.src.length<30000000)t.src=a.src;t.fit=a.fit==='contain'?'contain':'cover';for(const [key,min,max]of[['scale',25,250],['x',-100,100],['y',-100,100],['rotation',-180,180]])t[key]=Math.min(max,Math.max(min,Number(a[key])|| (key==='scale'?100:0)));}
  for(const [key,q]of Object.entries(data.quads||{})){
    if(!/^\d{1,2}:(front|back|inside|tray|disc|sideR|sideL|sideLB)$/.test(key)||!validQuad(q))continue;

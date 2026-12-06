@@ -624,6 +624,9 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const rgb=c=>'rgb('+(Array.isArray(c)?c.join(','):c)+')';
 let ai={aiDisc:'',aiCover:'',aiFold:'',aiBack:'',aiTray:'',aiSideR:'',aiSideL:'',aiSpine:''},building=false,read=false;
 let SPEC=null,LAST=null;
+const q=new URLSearchParams(location.search);
+let batchTracksPending=q.has('batchEditor');
+let batchStartupTracks;
 function err(s){$('#error').hidden=!s;$('#error').textContent=s||''}
 function jparse(u){return fetch(u,{cache:'no-store'}).then(async r=>{const d=await r.json();if(!r.ok)throw Error(d.error||('HTTP '+r.status));return d})}
 let SEARCH_TRACKS=[];
@@ -826,7 +829,7 @@ $('#fontPickerClose').onclick=closeFontPicker;
 $('#fontPickerFilters').onclick=e=>{const b=e.target.closest('[data-font-filter]');if(!b)return;FONT_FILTER=b.dataset.fontFilter;renderFontPicker();};
 $('#fontPickerList').onclick=e=>{const row=e.target.closest('[data-font-id]');if(!row||!FONT_TARGET)return;const input=$('#'+FONT_TARGET);input.value=row.dataset.fontId;rememberFont(row.dataset.fontId);setFontButton(FONT_TARGET);input.dispatchEvent(new Event('input',{bubbles:true}));input.dispatchEvent(new Event('change',{bubbles:true}));closeFontPicker();};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#fontPicker').hidden)closeFontPicker()});
-loadFontLibrary();
+if(q.get('batch')!=='1')loadFontLibrary();
 dockSpineEditor();
 /* ------------------------------------------------------------------
    数据确认卡片：永远留在主栏，不要搬进弹层。
@@ -1137,6 +1140,12 @@ function stageHTML(){
   $('#stage').innerHTML=stageHTML();
   $('#stageNote').textContent='编辑页为完整查看而自动缩放；打印制作页仍按 1:1 实际尺寸输出。'
     +'出血 '+bl+'mm、安全区 '+(SPEC.print&&SPEC.print.safeMm||3)+'mm；灰色虚线圆为 Ø'+SPEC.parts.disc.hole+'mm 打穿孔。';
+  if(q.has('batchEditor') && PIC){
+    $('#resCard').hidden=false;
+    $('#imDisc').src=coverThumbnailUrl(PIC);
+    $('#previewState').textContent='封面草图 · 正在准备三件套';
+    await batchStartupTracks;
+  }
   clearTimeout(previewTimer);
   refreshPreview();
 })();
@@ -1241,6 +1250,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#previewModal')
    实时画布与最终出件复用同一套排版，单部件放大预览使用 300 DPI。 */
 let previewTimer=0, previewSeq=0, LAST_PREVIEW_BODY=null;
 function queuePreview(){
+  if(batchTracksPending)return;
   clearTimeout(previewTimer);
   previewTimer=setTimeout(refreshPreview, 360);
 }
@@ -1257,7 +1267,8 @@ async function refreshPreview(){
       copyright:$('#copyright').value.trim(),safeBands:$('#safeBands').value.trim(),previewDpi:150,
        id:q.get('id')||'',date:q.get('date')||'',...currentCopySettings(),...ai,aiElements:collectElements()};
     LAST_PREVIEW_BODY=body;
-    const r=await fetch('/api/design/preview',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    const previewBody=q.has('batchEditor')?{...body,pic:coverThumbnailUrl(PIC)}:body;
+    const r=await fetch('/api/design/preview',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(previewBody)});
     const d=await r.json(); if(!r.ok)throw Error(d.error||('HTTP '+r.status));
     if(d.copySettings && d.copySettings.conceptCopy){
       const c=d.copySettings.conceptCopy;
@@ -1281,7 +1292,7 @@ async function refreshPreview(){
 }
 
 /* ---------------- 初始化：URL 参数回填 ---------------- */
-const q=new URLSearchParams(location.search);if(q.has('batchEditor'))document.body.classList.add('batch-editor');
+if(q.has('batchEditor'))document.body.classList.add('batch-editor');
 /* 内嵌模式（外层商品图工作台用 iframe 载入）：外层才是唯一的工作台外壳，
    这里的品牌与「返回工坊」换成「← 返回专辑列表」，点它通知外层收起本工作台。
    独立访问 /design 时不加这个 class，行为与配色完全不变。 */
@@ -1382,7 +1393,10 @@ $('#tracks').addEventListener('input',()=>{ if(BACK_LAYOUT==='auto')setBackLayou
 $('#barcode').addEventListener('input',syncBarcodeHint);
 $('#barcode').addEventListener('change',syncBarcodeHint);
 syncBarcodeHint();
-if(q.get('album')&&PIC){
+if(q.has('batchEditor')){
+  batchStartupTracks=ensureHotTracks().finally(()=>{batchTracksPending=false;});
+  if(PIC)batchStartupTracks.then(readDesign);
+}else if(q.get('album')&&PIC){
   if(currentTrackData().length&&SEARCH_TRACKS_ARTIST===$('#artist').value.trim()){
     readDesign();
   }else{
@@ -1397,7 +1411,7 @@ async function readDesign(){
   $('#tagMood').textContent='分析中…';
   try{
     const u='/api/design/album?'+new URLSearchParams({artist:$('#artist').value,album:$('#album').value,
-      pic:PIC,company:$('#company').value,id:q.get('id')||'',date:q.get('date')||'',tracks:normTracks().join(';'),trackData:currentTrackData(),backLayout:BACK_LAYOUT,safeBands:$('#safeBands').value.trim()});
+      pic:q.has('batchEditor')?coverThumbnailUrl(PIC):PIC,company:$('#company').value,id:q.get('id')||'',date:q.get('date')||'',tracks:normTracks().join(';'),trackData:currentTrackData(),backLayout:BACK_LAYOUT,safeBands:$('#safeBands').value.trim()});
     const d=await jparse(u);
     let metadataChanged=false;
     if(!$('#company').value.trim()&&d.company){$('#company').value=d.company||DEFAULT_COMPANY;metadataChanged=true;}
@@ -1708,7 +1722,7 @@ function renderBatch(){
   $('#batchCount').textContent=n;
   $('#batchList').innerHTML=n?batchList.map((a,i)=>`
     <div class="batchItem"><span class="bi">${String(i+1).padStart(2,'0')}</span>
-      <img class="bth" src="${esc(coverThumbnailUrl(a.pic||''))}" alt="">
+      <img class="bth" loading="lazy" decoding="async" src="${esc(coverThumbnailUrl(a.pic||''))}" alt="">
       <span class="bt"><b>${esc(a.album||'')}</b><small>${esc(a.artist||'')}${a.date?' · '+esc(a.date):''}</small></span>
       <button class="plain sm bx" data-i="${i}">移除</button></div>`).join('')
     :'<p class="muted" style="margin:0;font-size:12.5px">没有选中专辑 —— 回专辑列表勾选后重进。</p>';
@@ -1787,7 +1801,11 @@ async function runBatch(){
         mockups[i]={jid:String(d.jid),batchNo:'',key:String(i),syncRevision:String(Date.now())+'-'+i,album:body.album,artist:body.artist,splitFiles:d.splitFiles||[],sheetUrl:d.sheetUrl,printUrl:d.printPortraitUrl||d.printUrl,printPdfUrl:d.printPortraitPdfUrl||d.printPdfUrl,printLandscapeUrl:d.printLandscapeUrl||(d.printPortraitUrl?d.printUrl:'')};
         const fu=name=>'/api/design/file?jid='+encodeURIComponent(d.jid)+'&name='+encodeURIComponent(name);
         results[i]={no:String(i+1).padStart(2,'0'),album:body.album,artist:body.artist,mood:'',style:'',parts:['part-disc.png','part-cover.png','part-strip.png'].map(fu),printUrl:d.printPortraitUrl||d.printUrl,printPdfUrl:d.printPortraitPdfUrl||d.printPdfUrl,sheetUrl:fu('★版面总览-1比1.png')};
-        $('#batchGallery').innerHTML=batchGalleryHtml(results.filter(Boolean));
+        const nextCard=Array.from($('#batchGallery').children).find(card=>Number(card.dataset.index)>i);
+        const card=document.createElement('template');
+        card.innerHTML=batchGalleryHtml([results[i]]).trim();
+        card.content.firstElementChild.dataset.index=String(i);
+        $('#batchGallery').insertBefore(card.content,nextCard||null);
       }catch(e){failures[i]=body.album+'：'+e.message}
       completed++;
       setProgress();

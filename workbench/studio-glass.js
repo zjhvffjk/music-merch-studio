@@ -413,10 +413,13 @@
     const themeBtn = document.getElementById('btnTheme');
     const syncThemeButton = () => {
       if (!themeBtn) return;
-      const isDark = root.getAttribute('data-theme') === 'dark';
-      themeBtn.innerHTML = (isDark ? ICONS.sun : ICONS.moon) + `<span>${isDark ? '浅色' : '深色'}</span>`;
-      themeBtn.setAttribute('aria-label', isDark ? '切换为浅色冰霜玻璃' : '切换为深色黑曜玻璃');
-      window.StudioThemeSync?.broadcast(isDark ? 'dark' : 'light');
+      const theme = root.getAttribute('data-theme') || 'dark';
+      const choices = document.querySelectorAll('#workbenchThemes [data-theme-choice]');
+      for (const choice of choices) {
+        const active = choice.dataset.themeChoice === theme;
+        choice.setAttribute('aria-pressed', String(active));
+        if (active) themeBtn.innerHTML = (theme === 'dark' ? ICONS.moon : ICONS.sun) + '<span>' + choice.textContent + '</span>';
+      }
     };
     syncThemeButton();
     if (themeBtn) themeBtn.addEventListener('click', () => setTimeout(syncThemeButton, 0));

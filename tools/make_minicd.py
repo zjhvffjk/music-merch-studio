@@ -372,7 +372,7 @@ def build_page(parts_meta, dpi, page="a4l", max_sets=0, artist="", album="",
     fold_w, fold_h = mm(COVER_W, dpi), mm(COVER_H, dpi)
     ready_fold = (parts_meta.get("rendered_fold") or (None,))[0]
     inner_im = (parts_meta.get("inner") or (None,))[0]
-    if inner_im is None and cover_im is not None:
+    if ready_fold is None and inner_im is None and cover_im is not None:
         if DP is not None and D is not None:
             inner_im = DP.design_inner2(cover_im, fold_w // 2, fold_h, D,
                                         album, artist, tracks)

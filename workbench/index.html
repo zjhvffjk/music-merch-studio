@@ -1234,7 +1234,11 @@ html:not([data-theme="dark"]) .song-maker-replace:hover{color:#fffdf6;border-bot
         <button class="btn" id="btnLib" data-page-node-id="LibBtn0Xq7Lm2NvB4tRw">作品库</button>
         <button class="btn" id="btnZip" disabled data-page-node-id="8dnzDgZKgdLJkvAyCGhr6J">下载 ZIP</button>
         <button class="btn" id="btnOpen" disabled data-page-node-id="xvXDAU5GrOG07sHWJ3USxk">打开文件夹</button>
-        <button class="btn" id="btnTheme" title="切换深色 / 浅色" data-page-node-id="ThemeBtn0Xq7Lm2NvB4tRw">🌙 暗</button>
+        <button class="btn" id="btnTheme" popovertarget="workbenchThemes" aria-label="选择工作台主题" title="选择工作台主题">主题</button>
+        <div popover id="workbenchThemes" role="group" aria-label="工作台主题">
+          <button data-theme-choice="dark">深色</button><button data-theme-choice="light">浅色</button>
+          <button data-theme-choice="warm">米白暖黄</button><button data-theme-choice="mist">雾蓝酒红</button>
+        </div>
       </div>
     </div>
     <div class="music-flowbar" aria-label="制作流程"><span>搜索音乐</span><i>→</i><span>选择商品</span><i>→</i><span>制作与下载</span></div>
@@ -1323,19 +1327,16 @@ html:not([data-theme="dark"]) .song-maker-replace:hover{color:#fffdf6;border-bot
 const $  = s => document.querySelector(s);
 /* 主题切换（UI Designer 2026-09-19）：深色 / 浅色，存 localStorage，并跟随系统偏好 */
 (function(){
-  const root=document.documentElement, btn=document.getElementById('btnTheme');
-  const mq=window.matchMedia('(prefers-color-scheme:dark)');
-  const saved=localStorage.getItem('wb-theme');
-  if(saved==='dark'||(!saved&&mq.matches)) root.setAttribute('data-theme','dark');
-  const sync=()=>{ if(btn) btn.textContent = root.getAttribute('data-theme')==='dark'?'☀ 亮':'🌙 暗'; };
-  sync();
-  btn&&btn.addEventListener('click',()=>{
-    const dark=root.getAttribute('data-theme')!=='dark';
-    root.setAttribute('data-theme',dark?'dark':'light');
-    localStorage.setItem('wb-theme',dark?'dark':'light');
-    sync();
-  });
-  if(mq.addEventListener) mq.addEventListener('change',e=>{ if(!localStorage.getItem('wb-theme')){ root.setAttribute('data-theme',e.matches?'dark':'light'); sync(); } });
+  const picker=document.getElementById('workbenchThemes');
+  picker.onclick=e=>{
+    const choice=e.target.closest('[data-theme-choice]');
+    if(!choice)return;
+    const theme=choice.dataset.themeChoice;
+    localStorage.setItem('wb-theme',theme);
+    window.StudioThemeSync.apply(theme);
+    picker.hidePopover();
+    document.getElementById('btnTheme').focus();
+  };
 })();
 const $$ = s => Array.from(document.querySelectorAll(s));
 

@@ -76,18 +76,18 @@ def ruler50(d, x, y, f, col=INK, lbl=DIM, dpi=DPI):
 
 
 def build_sheet(cover, album, artist, D, tracks, company, out_path, dpi=DPI, png=False,
-                rendered_parts=None):
+                rendered_parts=None, prepared_parts=None):
     """画 1:1 实尺寸印刷版面总览（①②③ 三件 + 尺寸标注 + 裁切/折线 + 50mm 校验尺）。
 
     `cover` 为已打开的 PIL Image（RGB）；`D` 为 design_parts.read_design 结果；
     `out_path` 为输出文件（按扩展名决定 png/jpg）。返回输出路径。
     被 design_service 复用，避免重复整套标注绘制。
     """
-    parts = {"cover": (cover, False)}
-    if rendered_parts:
-        parts.update(rendered_parts)
-    page, sets, prev = MC.build_page(parts, dpi, "a4l", 1, artist, album, D, tracks, 0, company)
-    disc, fold, strip = prev["disc"], prev["cover"], prev["back"]
+    if prepared_parts is None:
+        parts = {"cover": (cover, False), **(rendered_parts or {})}
+        page, _, prepared_parts = MC.build_page(parts, dpi, "a4l", 1, artist, album, D, tracks, 0, company)
+        page.close()
+    disc, fold, strip = prepared_parts["disc"], prepared_parts["cover"], prepared_parts["back"]
     print("部件尺寸:", disc.size, fold.size, strip.size)
 
     # ---------------- 版面尺寸（全部真尺寸） ----------------
@@ -224,7 +224,7 @@ def build_sheet(cover, album, artist, D, tracks, company, out_path, dpi=DPI, png
     ruler50(d, M, yF + offset(92), F(int(round(24 * dpi / 300))), dpi=dpi)
 
     ext = "png" if png else "jpg"
-    cv.save(out_path, **({"quality": 95, "dpi": (dpi, dpi)} if ext == "jpg" else {"dpi": (dpi, dpi)}))
+    cv.save(out_path, **({"quality": 95, "dpi": (dpi, dpi)} if ext == "jpg" else {"dpi": (dpi, dpi), "compress_level": 1}))
     print("已生成：%s  (%dx%d)  = %.1f × %.1f mm"
           % (out_path, cv.width, cv.height, cv.width / dpi * 25.4, cv.height / dpi * 25.4))
     return out_path
