@@ -74,3 +74,18 @@
   color: var(--g-accent, #45e3c2);
   font-weight: 600;
 }
+
+/* 歌手歌曲列表：勾选批量制作 + 「全部 N 首歌曲」展开按钮 */
+.catalog-song-actions{margin:14px 0 6px;display:flex;flex-direction:column;align-items:center;gap:12px}
+.catalog-song-toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;width:100%;padding:10px 14px;background:var(--panel,var(--card,#fff));border:1px solid var(--line,#e0e3e8);border-radius:8px;font-size:12px}
+.catalog-song-toolbar .catalog-sel-all{display:inline-flex;align-items:center;gap:7px;cursor:pointer;color:var(--fg,#30333a);font-weight:600}
+.catalog-song-toolbar .catalog-sel-all input{width:15px;height:15px;accent-color:#2e7cf6;cursor:pointer;margin:0}
+.catalog-song-toolbar .catalog-song-selinfo{color:var(--fg2,#67707c);font-size:11px}
+.catalog-song-toolbar .catalog-song-batch{margin-left:auto;padding:7px 16px;border:1px solid #b42132;border-radius:5px;background:#b42132;color:#fff;font:inherit;font-size:12px;font-weight:600;cursor:pointer}
+.catalog-song-toolbar .catalog-song-batch:hover:not(:disabled){filter:brightness(1.06)}
+.catalog-song-toolbar .catalog-song-batch:disabled{opacity:.45;cursor:default}
+.catalog-all-songs{padding:11px 34px;border:1px solid var(--line,#d8dde3);border-radius:999px;background:var(--card,#fff);color:var(--fg,#30333a);font:inherit;font-size:13px;font-weight:600;cursor:pointer;transition:border-color .15s,color .15s,background .15s}
+.catalog-all-songs:hover:not(:disabled){border-color:#b42132;color:#b42132}
+.catalog-all-songs:disabled{opacity:.6;cursor:default}
+.catalog-all-songs.back{font-weight:500}
+@media(max-width:600px){.catalog-song-toolbar{gap:8px;padding:9px 10px}.catalog-song-toolbar .catalog-song-batch{margin-left:0;width:100%;text-align:center}}
