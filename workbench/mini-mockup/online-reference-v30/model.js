@@ -1,4 +1,5 @@
 import { frontFrame, frontPaperQuad, frontTrayQuad, rebaseFrontQuad } from '../front-shell.js';
+import { flatCoverPlacement } from './flat-cover-retainers.js';
 
 export const surfaces=[{id:'front',name:'封面',hint:'封面显示在闭合正面、45°斜视及更多展示角度',view:0},{id:'back',name:'封底',printSize:[49,38],hint:'后视图与展开外侧左边共用封底；49×38mm纸放在53×45mm背壳内',view:1},{id:'inside',name:'封面背面（内页）',hint:'封面纸的背面，显示在展开内侧左边；展开外侧右边是封面',view:7},{id:'tray',name:'内盘底',printSize:[49,38],hint:'完整图用于内部盘底；闭合正面左侧只露出同一张图的左端局部',view:7},{id:'disc',name:'盘面',hint:'盘面显示在展开图或更多角度中的取盘展示',view:8},{id:'leftSpine',name:'左侧封',hint:'左侧封4.4×38mm，显示在左视图及闭合斜视图的左侧面',view:2},{id:'rightSpine',name:'右侧封',hint:'右侧封4.4×38mm，显示在右视图',view:3},{id:'leftSpineInner',name:'左侧封（内折）',hint:'左侧封背面，折入内部后不可见；作为打印展开稿组件保留',hiddenInAssembly:true,view:7}];
 export const MAIN_VIEW_COUNT=8;
@@ -10,9 +11,9 @@ export function previewPixelWidth(cssWidth,pixelRatio=1){return Math.min(4096,Ma
 // Both open references use the same photo-to-canvas mapping. Parts stay on their photographed face.
 const openFrame={body:[0,0,1774,887],destination:[.05,.25,.9,.45]};
 const openQuad=([x,y,w,h])=>[[x,y],[x+w,y],[x+w,y+h],[x,y+h]].map(([a,b])=>[.05+.9*a/1774,.25+.45*b/887]);
+const flatCover = flatCoverPlacement(openQuad);
 const outerEyelets = [
  { center: 507, clearLeft: 380, clearRight: 634 },
- { center: 1265, clearLeft: 1129, clearRight: 1398 },
 ];
 export const views=[
 {name:'正视图（闭合）',shell:'assets/front-shell-measured.webp',frame:frontFrame,slots:[{id:'front',q:frontPaperQuad},{id:'tray',sourceCrop:[0,0,.08,1],label:'内盘底左端露出',q:frontTrayQuad}]},
@@ -20,7 +21,7 @@ export const views=[
 {name:'左视图',shell:'online-reference-v30/assets/edge-views-atlas.png',frame:{source:[180,0,270,760],body:[267,128,93,517],destination:[.5-.60*8/45/2,.24,.60*8/45,.60]},slots:[{id:'leftSpine',q:[[.4707,.2867],[.5293,.2867],[.5293,.7933],[.4707,.7933]]}]},
 {name:'右视图',shell:'online-reference-v30/assets/edge-views-atlas.png',frame:{source:[807,0,270,760],body:[894,128,93,517],destination:[.5-.60*8/45/2,.24,.60*8/45,.60]},slots:[{id:'rightSpine',q:[[.4707,.2867],[.5293,.2867],[.5293,.7933],[.4707,.7933]]}]},
 {name:'展开内侧（平铺）',shell:'online-reference-v30/assets/open-inner-reference.png',frame:openFrame,slots:[{id:'inside',q:openQuad([150,220,660,550])},{id:'tray',q:openQuad([875,230,740,540])}]},
-{name:'展开外侧（平铺）',shell:'online-reference-v30/assets/open-outer-reference.png',frame:openFrame,eyelets:outerEyelets,redrawCoverRetainers:true,slots:[{id:'back',q:openQuad([140,220,755,565])},{id:'front',q:openQuad([985,220,640,590])}]},
+{name:'展开外侧（平铺）',shell:'online-reference-v30/assets/open-outer-reference.png',frame:openFrame,eyelets:outerEyelets,flatCover,slots:[{id:'back',q:openQuad([140,220,755,565])},{id:'front',q:flatCover.paper}]},
 {name:'45°斜视图（闭合）',shell:'online-reference-v30/assets/closed-oblique.png',slots:[{id:'front',measuredSideRetainers:true,q:[[.306,.258],[.797,.208],[.796,.725],[.306,.785]]},{id:'leftSpine',q:[[.177,.284],[.202,.300],[.202,.786],[.177,.77]]},{id:'tray',sourceCrop:[0,0,.08,1],label:'内盘底左端露出',q:[[.221,.292],[.254,.285],[.254,.774],[.221,.789]]}]},
 {name:'展开内侧（装盘）',shell:'online-reference-v30/assets/open-inner-reference.png',frame:openFrame,hardware:{shell:'online-reference-v30/assets/transparent-tray-reference.jpg',source:[140,65,1140,965],q:openQuad([850,195,795,610])},slots:[{id:'inside',q:openQuad([150,220,660,550])},{id:'tray',q:openQuad([875,230,740,540])},{id:'disc',q:openQuad([1301-740*40/49/2,503-540*40/38/2,740*40/49,540*40/38]),inBox:true}]},
 {shell:'online-reference-v30/assets/shell-2.webp',name:'取盘展示',slots:[{id:'inside',q:[[.102,.337],[.417,.268],[.483,.546],[.173,.614]]},{id:'tray',q:[[.523,.247],[.824,.173],[.880,.448],[.569,.525]]},{id:'disc',q:[[.614,.571],[.932,.571],[.932,.885],[.614,.885]]}]},

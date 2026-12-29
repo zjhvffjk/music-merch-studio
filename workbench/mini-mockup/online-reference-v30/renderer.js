@@ -1,9 +1,9 @@
 import{views,surfaces,MAIN_VIEW_COUNT,DISC,loadImage,previewFrame}from'./model.js?rev=materials-23-neutral-tray';
 import {
- composeFrontShell, frontRetainerMask, frontSideRetainerMask,
+ composeFrontShell, drawFrontShell, frontRetainerMask, frontSideRetainerMask,
  frontSlotBounds, frontSlotWindow, prepareFrontEyelet,
 } from '../front-shell.js';
-import { replaceFlatCoverRetainers } from './flat-cover-retainers.js';
+import { blendHingeShadow } from './flat-cover-retainers.js';
 export const BASE=1254;
 const imgCache=new Map();const textureCache=new Map();
 let shellResolutionCache=null,textureResolution=1200;
@@ -11,8 +11,7 @@ export async function preloadShells(){await prepareInsideRetainers();
  const [front]=await Promise.all([loadImage(views[0].shell),prepareUnifiedHooks()]);
  imgCache.set('measured-eyelet',prepareFrontEyelet(front));
  return Promise.all(views.map(async(v,i)=>{
- let img=i===0?front:imgCache.get('unified-'+v.shell)||(v.shell==='online-reference-v30/assets/open-inner-reference.png'?imgCache.get('sharp-inner-shell'):await loadImage(v.shell||`online-reference-v30/assets/shell-${i}.webp`));
- if(v.redrawCoverRetainers)img=replaceFlatCoverRetainers(img,front);
+ const img=i===0?front:imgCache.get('unified-'+v.shell)||(v.shell==='online-reference-v30/assets/open-inner-reference.png'?imgCache.get('sharp-inner-shell'):await loadImage(v.shell||`online-reference-v30/assets/shell-${i}.webp`));
  imgCache.set(`raw-shell-${i}`,img);imgCache.set(`shell-${i}`,composeShell(img,v,BASE));
  if(v.hardware){const raw=await loadImage(v.hardware.shell),[sx,sy,sw,sh]=v.hardware.source,c=document.createElement('canvas');c.width=sw;c.height=sh;c.getContext('2d').drawImage(raw,sx,sy,sw,sh,0,0,sw,sh);imgCache.set(`hardware-${i}`,transparentHardware(c))}
  }))}
@@ -43,6 +42,17 @@ function composeShell(img,v,size){
      x.drawImage(eyelet.canvas,centerX+eyelet.x*pixelsPerMM,railY+eyelet.y*pixelsPerMM,
        eyelet.width*pixelsPerMM,eyelet.height*pixelsPerMM);
    }
+ }
+ if(v.flatCover){
+   const {hinge,scale,dx,dy}=v.flatCover;
+   x.save();
+   x.setTransform(1,0,0,1,0,0);
+   x.beginPath();x.rect(Math.round(hinge*size),0,size,size);x.clip();
+   x.save();x.translate(dx*size,dy*size);
+   drawFrontShell(x,imgCache.get('raw-shell-0'),size*scale);
+   x.restore();
+   blendHingeShadow(x,v.flatCover,size);
+   x.restore();
  }
  img=c}
  return img;
@@ -178,8 +188,8 @@ function frontRimOptics(id='front'){
  imgCache.set(key,canvas);
  return canvas;
 }
-function drawFrontRecess(ctx,state){
- for(const slot of views[0].slots){
+function drawFrontRecess(ctx,state,slots){
+ for(const slot of slots){
    if(!state.assets[slot.id].src)continue;
    const quad=getQuad(state,0,slot);
    ctx.save();
@@ -255,8 +265,8 @@ function obliqueSideRetainers(slot){
  imgCache.set(key,layer);
  return layer;
 }
-function drawExteriorPaperRims(ctx,state,view){
- for(const slot of views[view].slots){
+function drawExteriorPaperRims(ctx,state,view,slots){
+ for(const slot of slots){
    if(!hasExteriorRim(slot))continue;
    const quad=state.showDesign&&state.assets[slot.id]?.src?getQuad(state,view,slot):null;
    const side=slot.measuredSideRetainers?obliqueSideRetainers(slot):null;
@@ -283,9 +293,9 @@ function drawExteriorPaperRims(ctx,state,view){
    }
  }
 }
-function drawFrontArtwork(ctx,state){
+function drawFrontArtwork(ctx,state,slots=views[0].slots){
  if(!state.showDesign)return;
- for(const slot of views[0].slots){
+ for(const slot of slots){
    const image=slotTexture(state,slot);
    if(!image)continue;
    ctx.save();
@@ -293,7 +303,17 @@ function drawFrontArtwork(ctx,state){
    warp(ctx,image,getQuad(state,0,slot));
    ctx.restore();
  }
- drawFrontRecess(ctx,state);
+ drawFrontRecess(ctx,state,slots);
+}
+// Reuse the closed front's paper window, side clips and reflections, without its tray.
+function drawFlatCover(ctx,state,view){
+ const {scale,dx,dy,unproject}=views[view].flatCover;
+ const custom=state.quads[`${view}:front`];
+ const quads=custom?{'0:front':unproject(custom)}:state.quads;
+ ctx.save();
+ ctx.translate(dx*BASE,dy*BASE);ctx.scale(scale,scale);
+ drawFrontArtwork(ctx,{...state,quads},views[0].slots.filter(slot=>slot.id==='front'));
+ ctx.restore();
 }
 function drawHardware(ctx,view){const hw=views[view].hardware,img=imgCache.get(`hardware-${view}`);if(!hw||!img)return;ctx.save();ctx.globalCompositeOperation='source-over';warp(ctx,img,hw.q);ctx.restore()}
 // The four retainers sit on the inner face of the cover paper. Extract only their shapes,
@@ -384,9 +404,36 @@ export function clearDisc(size=1200,rimOnly=false){const key=`clear-disc-${rimOn
  for(const [a,b]of [[3.5,4.55],[.15,1.1]]){x.strokeStyle='rgba(255,255,255,.95)';x.lineWidth=5;x.beginPath();x.arc(600,600,586,a,b);x.stroke()}imgCache.set(key,c);return c}
 function drawDisc(ctx,state,view,slot){const q=getQuad(state,view,slot),size=Math.min(3000,Math.max(1200,textureResolution));warp(ctx,clearDisc(size),q);const label=state.showDesign?slotTexture(state,slot):null;if(label)warp(ctx,label,q);warp(ctx,clearDisc(size,true),q)}
 export function render(canvas,state,view=state.view,size=1254,camera=[0,0,1,1]){const [cx,cy,cw,ch]=camera,height=Math.round(size*ch/cw),scale=size/(BASE*cw);if(canvas.width!==size||canvas.height!==height){canvas.width=size;canvas.height=height}const ctx=canvas.getContext('2d');ctx.setTransform(scale,0,0,scale,-cx*BASE*scale,-cy*BASE*scale);ctx.imageSmoothingQuality='high';ctx.globalCompositeOperation='source-over';ctx.fillStyle=state.background;ctx.fillRect(0,0,BASE,BASE);textureResolution=Math.ceil(size/cw);const shell=renderShell(view,textureResolution);if(!shell)return;ctx.save();ctx.globalCompositeOperation='multiply';ctx.drawImage(shell,0,0,BASE,BASE);ctx.restore();
+const lid=views[view].flatCover;
+const slots=lid?views[view].slots.filter(slot=>slot.id!=='front'):views[view].slots;
 if(view===0)drawFrontArtwork(ctx,state);
-else if(state.showDesign){for(const slot of views[view].slots){if(slot.id==='disc')drawHardware(ctx,view);if(slot.inBox&&!state.discVisible)continue;if(slot.id==='disc'){drawDisc(ctx,state,view,slot);continue}const tx=slotTexture(state,slot);if(tx)warp(ctx,tx,getQuad(state,view,slot))}if(state.lighting){ctx.save();ctx.beginPath();ctx.rect(0,0,BASE,BASE);for(const slot of views[view].slots){if((slot.id==='disc'||slot.sourceCrop||(view===4&&slot.id==='tray')||['front','back','inside','leftSpine','rightSpine','leftSpineInner'].includes(slot.id))&&state.assets[slot.id].src){const q=getQuad(state,view,slot);q.forEach((p,i)=>i?ctx.lineTo(p[0]*BASE,p[1]*BASE):ctx.moveTo(p[0]*BASE,p[1]*BASE));ctx.closePath()}}ctx.clip('evenodd');ctx.globalCompositeOperation='multiply';ctx.drawImage(shell,0,0,BASE,BASE);ctx.restore()}drawInsideRetainers(ctx,state,view)}else{drawHardware(ctx,view);if(state.discVisible)for(const slot of views[view].slots)if(slot.id==='disc'&&slot.inBox)drawDisc(ctx,state,view,slot);}
-if(view!==0)drawExteriorPaperRims(ctx,state,view);
+else if(state.showDesign){
+ for(const slot of slots){
+   if(slot.id==='disc')drawHardware(ctx,view);
+   if(slot.inBox&&!state.discVisible)continue;
+   if(slot.id==='disc'){drawDisc(ctx,state,view,slot);continue}
+   const tx=slotTexture(state,slot);
+   if(tx)warp(ctx,tx,getQuad(state,view,slot));
+ }
+ if(state.lighting){
+   ctx.save();ctx.beginPath();ctx.rect(0,0,BASE,BASE);
+   // The front has its own optics. Keep the shared contact shadow below both halves.
+   if(lid)ctx.rect(lid.hinge*BASE,0,(1-lid.hinge)*BASE,lid.bottom*BASE);
+   for(const slot of slots){
+     if((slot.id==='disc'||(view===4&&slot.id==='tray')||hasExteriorRim(slot))&&state.assets[slot.id].src){
+       traceQuad(ctx,getQuad(state,view,slot));
+     }
+   }
+   ctx.clip('evenodd');ctx.globalCompositeOperation='multiply';
+   ctx.drawImage(shell,0,0,BASE,BASE);ctx.restore();
+ }
+ drawInsideRetainers(ctx,state,view);
+}else{
+ drawHardware(ctx,view);
+ if(state.discVisible)for(const slot of slots)if(slot.id==='disc'&&slot.inBox)drawDisc(ctx,state,view,slot);
+}
+if(view!==0)drawExteriorPaperRims(ctx,state,view,slots);
+if(lid&&state.showDesign)drawFlatCover(ctx,state,view);
 ctx.setTransform(1,0,0,1,0,0);}
 export function sheetLayout(size){const header=Math.round(size*.055);return{columns:4,rows:2,cell:size/4,header,width:size,height:Math.round(size/2)+header}}
 export function renderPreview(canvas,state,size=BASE){render(canvas,state,state.view,size,previewFrame(state.view))}

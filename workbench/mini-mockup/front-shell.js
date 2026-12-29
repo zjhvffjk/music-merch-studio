@@ -51,6 +51,12 @@ export function composeFrontShell(image, size) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
   const ctx = canvas.getContext('2d');
+  drawFrontShell(ctx, image, size);
+  return canvas;
+}
+
+export function drawFrontShell(ctx, image, size) {
+  ctx.save();
   const contour = frontShellContour(size);
   ctx.fillStyle = '#fff';
   ctx.fillRect(0, 0, size, size);
@@ -70,7 +76,7 @@ export function composeFrontShell(image, size) {
   ctx.drawImage(image, 0, 0, sourceSplit, image.height, x, y, split - x, bottom - y);
   ctx.drawImage(image, sourceSplit, 0, image.width - sourceSplit, image.height,
     split, y, right - split, bottom - y);
-  return canvas;
+  ctx.restore();
 }
 
 export function prepareFrontEyelet(image) {
@@ -147,23 +153,6 @@ export function frontSlotWindow(id, size) {
 const retainerCenters = [1168, 2088];
 const upperRetainerRail = 770;
 const lowerRetainerRail = 2413;
-
-export function frontRetainerPhotoRegions(image) {
-  const sx = image.width / (texture.right - texture.left);
-  const sy = image.height / (texture.bottom - texture.top);
-  const anchorOffset = 165;
-  return [
-    { y: upperRetainerRail, above: 116, below: 176 },
-    { y: lowerRetainerRail, above: 168, below: 116 },
-  ].map(({ y, above, below }) => retainerCenters.map(x => ({
-    source: [(x - anchorOffset - texture.left) * sx, (y - above - texture.top) * sy,
-      anchorOffset * 2 * sx, (above + below) * sy],
-    width: anchorOffset * 2,
-    height: above + below,
-    anchorX: anchorOffset,
-    anchorY: above,
-  })));
-}
 
 function frontRetainerPair(size, y) {
   const path = new Path2D();

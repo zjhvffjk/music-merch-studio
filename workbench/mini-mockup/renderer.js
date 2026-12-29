@@ -39,6 +39,9 @@ export function invalidate(id){online.invalidate(onlineId(id));textureCache.dele
 export function getQuad(state,view,slot){
  const custom=state.quads[`${view}:${slot.id}`];
  if(custom)return custom;
+ if(views[view].flatCover&&slot.id==='front'&&state.quads['0:front']){
+   return views[view].flatCover.project(state.quads['0:front']);
+ }
  if(view===REMOVED_DISC_VIEW&&slot.id!=='disc'){
    const installedSlot=views[1].slots.find(s=>s.id===slot.id);
    return mapRemovedDiscCase(getQuad(state,1,installedSlot));
@@ -169,7 +172,16 @@ function drawDisc(ctx,state,quad){
 }
 export function render(canvas,state,view=state.view,size=1254){
   localResolution=size;
-  if(view===0||(views[view].onlineIndex!==undefined&&view!==8)){const onlineView=view===0?0:views[view].onlineIndex,assets=Object.fromEntries(Object.entries(state.assets).map(([id,a])=>[onlineId(id),a])),quads={};for(const slot of views[view].slots){const q=state.quads[`${view}:${slot.id}`];if(q)quads[`${onlineView}:${onlineId(slot.id)}`]=q}return online.render(canvas,{...state,assets,quads},onlineView,size)}
+  if(view===0||(views[view].onlineIndex!==undefined&&view!==8)){
+    const onlineView=view===0?0:views[view].onlineIndex;
+    const assets=Object.fromEntries(Object.entries(state.assets).map(([id,a])=>[onlineId(id),a]));
+    const quads={};
+    for(const slot of views[view].slots){
+      const q=getQuad(state,view,slot);
+      if(q!==slot.q)quads[`${onlineView}:${onlineId(slot.id)}`]=q;
+    }
+    return online.render(canvas,{...state,assets,quads},onlineView,size);
+  }
   if(canvas.width!==size||canvas.height!==size)canvas.width=canvas.height=size;
   const ctx=canvas.getContext('2d');ctx.setTransform(size/BASE,0,0,size/BASE,0,0);ctx.globalCompositeOperation='source-over';ctx.fillStyle=state.background;ctx.fillRect(0,0,BASE,BASE);
   const removed=view===REMOVED_DISC_VIEW,caseView=removed?1:view;
